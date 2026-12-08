@@ -44,3 +44,20 @@ git clone https://github.com/vernesong/OpenClash.git --depth=1 feeds/luci/applic
 sed -i "s/0.openwrt.pool.ntp.org/ntp.aliyun.com/g" package/base-files/files/bin/config_generate
 sed -i "s/1.openwrt.pool.ntp.org/cn.ntp.org.cn/g" package/base-files/files/bin/config_generate
 sed -i "s/2.openwrt.pool.ntp.org/cn.pool.ntp.org/g" package/base-files/files/bin/config_generate
+
+# Fix Rust host build: CI LLVM artifacts may be unavailable (HTTP 404).
+# Build LLVM locally instead of downloading a potentially expired CI artifact.
+RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
+if [ -f "$RUST_MAKEFILE" ]; then
+    if ! grep -q -- '--set=llvm.download-ci-llvm=false' "$RUST_MAKEFILE"; then
+        sed -i '/--bootstrap-cache-path=.*rustc \\/a\	--set=llvm.download-ci-llvm=false \\' "$RUST_MAKEFILE"
+    fi
+    if ! grep -q -- '--set=llvm.download-ci-llvm=false' "$RUST_MAKEFILE"; then
+        echo "ERROR: failed to disable Rust download-ci-llvm in $RUST_MAKEFILE"
+        exit 1
+    fi
+    echo "Rust host build configured to build LLVM locally."
+else
+    echo "ERROR: Rust feed Makefile not found: $RUST_MAKEFILE"
+    exit 1
+fi
