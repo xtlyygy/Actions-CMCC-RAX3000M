@@ -67,12 +67,12 @@ if sentinel not in text:
     injected = marker + """\t# FORCE_DISABLE_CI_LLVM
 \t@set -eu; \\
 \tconfig="$(HOST_BUILD_DIR)/config.toml"; \\
-\tif [ ! -f "$$config" ]; then echo "ERROR: Rust bootstrap config not found: $$config"; exit 1; fi; \\
-\tif grep -q '^\\[llvm\\]' "$$config"; then \\
-\t  sed -i '/^\\[llvm\\]/,/^\\[/ s/^download-ci-llvm[[:space:]]*=.*/download-ci-llvm = false/' "$$config"; \\
-\t  if ! sed -n '/^\\[llvm\\]/,/^\\[/p' "$$config" | grep -q '^download-ci-llvm[[:space:]]*='; then sed -i '/^\\[llvm\\]/a download-ci-llvm = false' "$$config"; fi; \\
-\telse printf '\\n[llvm]\\ndownload-ci-llvm = false\\n' >> "$$config"; fi; \\
-\tgrep -A2 '^\\[llvm\\]' "$$config"; \\
+\tif [ ! -f "$$$$config" ]; then echo "ERROR: Rust bootstrap config not found: $$$$config"; exit 1; fi; \\
+\tif grep -q '^\\[llvm\\]' "$$$$config"; then \\
+\t  sed -i '/^\\[llvm\\]/,/^\\[/ s/^download-ci-llvm[[:space:]]*=.*/download-ci-llvm = false/' "$$$$config"; \\
+\t  if ! sed -n '/^\\[llvm\\]/,/^\\[/p' "$$$$config" | grep -q '^download-ci-llvm[[:space:]]*='; then sed -i '/^\\[llvm\\]/a download-ci-llvm = false' "$$$$config"; fi; \\
+\telse printf '\\n[llvm]\\ndownload-ci-llvm = false\\n' >> "$$$$config"; fi; \\
+\tgrep -A2 '^\\[llvm\\]' "$$$$config"; \\
 """
     text = text.replace(marker, injected, 1)
     path.write_text(text)
