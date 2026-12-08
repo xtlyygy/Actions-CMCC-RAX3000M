@@ -45,19 +45,37 @@ sed -i "s/0.openwrt.pool.ntp.org/ntp.aliyun.com/g" package/base-files/files/bin/
 sed -i "s/1.openwrt.pool.ntp.org/cn.ntp.org.cn/g" package/base-files/files/bin/config_generate
 sed -i "s/2.openwrt.pool.ntp.org/cn.pool.ntp.org/g" package/base-files/files/bin/config_generate
 
-# Fix Rust host build: CI LLVM artifacts may be unavailable (HTTP 404).
-# Build LLVM locally instead of downloading a potentially expired CI artifact.
+# Fix Rust 1.96.0 host build: enforce the setting in the generated bootstrap config.
+# The feed's HOST_CONFIGURE_ARGS alone did not prevent x.py from downloading CI LLVM.
 RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
-if [ -f "$RUST_MAKEFILE" ]; then
-    if ! grep -q -- '--set=llvm.download-ci-llvm=false' "$RUST_MAKEFILE"; then
-        sed -i '/--bootstrap-cache-path=.*rustc \\/a\	--set=llvm.download-ci-llvm=false \\' "$RUST_MAKEFILE"
-    fi
-    if ! grep -q -- '--set=llvm.download-ci-llvm=false' "$RUST_MAKEFILE"; then
-        echo "ERROR: failed to disable Rust download-ci-llvm in $RUST_MAKEFILE"
-        exit 1
-    fi
-    echo "Rust host build configured to build LLVM locally."
-else
+if [ ! -f "$RUST_MAKEFILE" ]; then
     echo "ERROR: Rust feed Makefile not found: $RUST_MAKEFILE"
     exit 1
 fi
+
+python3 - "$RUST_MAKEFILE" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+marker = "define Host/Compile\n"
+sentinel = "# FORCE_DISABLE_CI_LLVM"
+if marker not in text:
+    raise SystemExit(f"ERROR: cannot find Host/Compile in {path}")
+if sentinel not in text:
+    injected = marker + """\t# FORCE_DISABLE_CI_LLVM
+\t@set -eu; \\
+\tconfig="$(HOST_BUILD_DIR)/config.toml"; \\
+\tif [ ! -f "$$$$config" ]; then echo "ERROR: Rust bootstrap config not found: $$$$config"; exit 1; fi; \\
+\tif grep -q '^\\[llvm\\]' "$$$$config"; then \\
+\t  sed -i '/^\\[llvm\\]/,/^\\[/ s/^download-ci-llvm[[:space:]]*=.*/download-ci-llvm = false/' "$$$$config"; \\
+\t  if ! sed -n '/^\\[llvm\\]/,/^\\[/p' "$$$$config" | grep -q '^download-ci-llvm[[:space:]]*='; then sed -i '/^\\[llvm\\]/a download-ci-llvm = false' "$$$$config"; fi; \\
+\telse printf '\\n[llvm]\\ndownload-ci-llvm = false\\n' >> "$$$$config"; fi; \\
+\tgrep -A2 '^\\[llvm\\]' "$$$$config"; \\
+"""
+    text = text.replace(marker, injected, 1)
+    path.write_text(text)
+PY
+
+echo "Rust Host/Compile will enforce download-ci-llvm=false in config.toml before x.py runs."
