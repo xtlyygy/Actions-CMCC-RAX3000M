@@ -35,8 +35,6 @@ sed -i '/customized in this file/a net.netfilter.nf_conntrack_max=65535' package
 sudo apt install -y libfuse-dev
 rm -rf feeds/luci/applications/luci-app-openclash
 git clone https://github.com/vernesong/OpenClash.git --depth=1 feeds/luci/applications/luci-app-openclash
-rm -rf feeds/luci/applications/luci-app-openvpn-server
-git clone https://github.com/shawnpxtl/luci-app-openvpn-server.git --depth=1 feeds/luci/applications/luci-app-openvpn-server
 
 # 添加核心温度的显示
 # sed -i 's|pcdata(boardinfo.system or "?")|luci.sys.exec("uname -m") or "?"|g' feeds/luci/modules/luci-mod-admin-full/luasrc/view/admin_status/index.htm
