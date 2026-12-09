@@ -1,0 +1,7 @@
+config mount 'docker_data'
+	option target '/docker'
+	option device '/dev/mmcblk0p7'
+	option fstype 'auto'
+	option options 'rw,noatime'
+	option enabled '1'
+	option enabled_fsck '0'

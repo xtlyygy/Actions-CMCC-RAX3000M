@@ -36,6 +36,15 @@ sudo apt install -y libfuse-dev
 rm -rf feeds/luci/applications/luci-app-openclash
 git clone https://github.com/vernesong/OpenClash.git --depth=1 feeds/luci/applications/luci-app-openclash
 
+# Add DDNS-Go service and LuCI application from the maintained upstream package
+if [ -e package/ddns-go ]; then
+    echo "ERROR: package/ddns-go already exists; refusing to overwrite it."
+    exit 1
+fi
+git clone --depth 1 https://github.com/sirpdboy/luci-app-ddns-go.git package/ddns-go
+[ -f package/ddns-go/ddns-go/Makefile ] || { echo "ERROR: DDNS-Go daemon Makefile missing"; exit 1; }
+[ -f package/ddns-go/luci-app-ddns-go/Makefile ] || { echo "ERROR: DDNS-Go LuCI Makefile missing"; exit 1; }
+
 # 添加核心温度的显示
 # sed -i 's|pcdata(boardinfo.system or "?")|luci.sys.exec("uname -m") or "?"|g' feeds/luci/modules/luci-mod-admin-full/luasrc/view/admin_status/index.htm
 # sed -i 's/or "1"%>/or "1"%> ( <%=luci.sys.exec("expr `cat \/sys\/class\/thermal\/thermal_zone0\/temp` \/ 1000") or "?"%> \&#8451; ) /g' feeds/luci/modules/luci-mod-admin-full/luasrc/view/admin_status/index.htm
