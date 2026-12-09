@@ -45,8 +45,9 @@ sed -i "s/0.openwrt.pool.ntp.org/ntp.aliyun.com/g" package/base-files/files/bin/
 sed -i "s/1.openwrt.pool.ntp.org/cn.ntp.org.cn/g" package/base-files/files/bin/config_generate
 sed -i "s/2.openwrt.pool.ntp.org/cn.pool.ntp.org/g" package/base-files/files/bin/config_generate
 
-# Fix Rust 1.96.0 host build: enforce the setting after Rust bootstrap config is generated.
-# host-build.mk runs Host/Configure before Host/Compile; config.toml does not exist at compile entry.
+# Fix Rust 1.96.0 host build:
+# ImmortalWrt's Rust feed sets llvm.download-ci-llvm=true. Disable it before configure,
+# and remove a pre-existing bootstrap.toml because Rust's configure refuses to overwrite it.
 RUST_MAKEFILE="feeds/packages/lang/rust/Makefile"
 if [ ! -f "$RUST_MAKEFILE" ]; then
     echo "ERROR: Rust feed Makefile not found: $RUST_MAKEFILE"
@@ -59,27 +60,37 @@ import sys
 
 path = Path(sys.argv[1])
 text = path.read_text()
+
+old = "--set=llvm.download-ci-llvm=true"
+new = "--set=llvm.download-ci-llvm=false"
+count = text.count(old)
+if count == 1:
+    text = text.replace(old, new, 1)
+elif count == 0 and new in text:
+    pass
+else:
+    raise SystemExit(
+        f"ERROR: expected exactly one Rust LLVM setting in {path}, found {count}"
+    )
+
 marker = "define Host/Compile\n"
-sentinel = "# FORCE_DISABLE_CI_LLVM_AFTER_CONFIGURE"
+sentinel = "# REMOVE_PREEXISTING_RUST_BOOTSTRAP_TOML"
 if marker not in text:
     raise SystemExit(f"ERROR: cannot find Host/Compile in {path}")
+
 if sentinel not in text:
+    if "define Host/Configure\n" in text:
+        raise SystemExit(f"ERROR: unexpected existing Host/Configure override in {path}")
     injected = """define Host/Configure
+\t@echo "# REMOVE_PREEXISTING_RUST_BOOTSTRAP_TOML"
+\t@rm -f "$(HOST_BUILD_DIR)/bootstrap.toml"
   $(call Host/Configure/Default)
-  # FORCE_DISABLE_CI_LLVM_AFTER_CONFIGURE
-	@set -eu; \\
-  if [ ! -f "$(HOST_BUILD_DIR)/config.toml" ]; then echo "ERROR: Rust bootstrap config was not generated: $(HOST_BUILD_DIR)/config.toml"; exit 1; fi; \\
-  if grep -q '^download-ci-llvm[[:space:]]*=' "$(HOST_BUILD_DIR)/config.toml"; then \\
-    sed -i 's/^download-ci-llvm[[:space:]]*=.*/download-ci-llvm = false/' "$(HOST_BUILD_DIR)/config.toml"; \\
-  elif grep -q '^\\[llvm\\]' "$(HOST_BUILD_DIR)/config.toml"; then \\
-    sed -i '/^\\[llvm\\]/a download-ci-llvm = false' "$(HOST_BUILD_DIR)/config.toml"; \\
-  else printf '\\n[llvm]\\ndownload-ci-llvm = false\\n' >> "$(HOST_BUILD_DIR)/config.toml"; fi; \\
-  grep -A2 '^\\[llvm\\]' "$(HOST_BUILD_DIR)/config.toml"
 endef
 
 """
     text = text.replace(marker, injected + marker, 1)
-    path.write_text(text)
+
+path.write_text(text)
 PY
 
-echo "Rust Host/Configure will enforce download-ci-llvm=false after config.toml generation."
+echo "Rust configure args set llvm.download-ci-llvm=false; stale bootstrap.toml is removed before configure."
