@@ -67,7 +67,7 @@ if sentinel not in text:
     injected = """define Host/Configure
   $(call Host/Configure/Default)
   # FORCE_DISABLE_CI_LLVM_AFTER_CONFIGURE
-  @set -eu; \\
+	@set -eu; \\
   if [ ! -f "$(HOST_BUILD_DIR)/config.toml" ]; then echo "ERROR: Rust bootstrap config was not generated: $(HOST_BUILD_DIR)/config.toml"; exit 1; fi; \\
   if grep -q '^download-ci-llvm[[:space:]]*=' "$(HOST_BUILD_DIR)/config.toml"; then \\
     sed -i 's/^download-ci-llvm[[:space:]]*=.*/download-ci-llvm = false/' "$(HOST_BUILD_DIR)/config.toml"; \\
