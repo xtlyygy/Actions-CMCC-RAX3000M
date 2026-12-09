@@ -84,7 +84,7 @@ if sentinel not in text:
     injected = """define Host/Configure
 \t@echo "# REMOVE_PREEXISTING_RUST_BOOTSTRAP_TOML"
 \t@rm -f "$(HOST_BUILD_DIR)/bootstrap.toml"
-  $(call Host/Configure/Default)
+\t$(call Host/Configure/Default)
 endef
 
 """
