@@ -62,6 +62,10 @@ fi
 git clone --depth 1 https://github.com/immortalwrt/homeproxy.git package/luci-app-homeproxy
 [ -f package/luci-app-homeproxy/Makefile ] || { echo "ERROR: HomeProxy Makefile missing"; exit 1; }
 
+# Install and verify gaobin89 JavaScript Time Control from its pinned js branch.
+./scripts/feeds install -d y -p timecontrol luci-app-timecontrol
+[ -f package/feeds/timecontrol/luci-app-timecontrol/Makefile ] || { echo "ERROR: luci-app-timecontrol was not installed from the timecontrol feed"; exit 1; }
+
 # Install and verify CUPSD from sirpdboy's dedicated feed.
 ./scripts/feeds install -d y -p cupsd luci-app-cupsd cups
 [ -f package/feeds/cupsd/luci-app-cupsd/Makefile ] || { echo "ERROR: luci-app-cupsd was not installed from the cupsd feed"; exit 1; }
