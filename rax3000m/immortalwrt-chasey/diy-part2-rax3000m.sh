@@ -37,6 +37,19 @@ git clone https://github.com/vernesong/OpenClash.git --depth=1 feeds/luci/applic
 rm -rf feeds/luci/applications/luci-app-openvpn-server
 git clone https://github.com/shawnpxtl/luci-app-openvpn-server.git --depth=1 feeds/luci/applications/luci-app-openvpn-server
 
+# Work around Perl 5.40 packaging referencing an optional test directory
+# absent from the source archive (rsync error 23).
+PERLBASE_MK="feeds/packages/lang/perl/perlbase.mk"
+if [ -f "$PERLBASE_MK" ]; then
+    if grep -q 'cpan/Math-BigInt-FastCalc/t' "$PERLBASE_MK" && ! grep -q -- '--ignore-missing-args' "$PERLBASE_MK"; then
+        sed -i '/cpan\\/Math-BigInt-FastCalc\\/t/s/rsync --relative/rsync --ignore-missing-args --relative/' "$PERLBASE_MK"
+    fi
+    grep -q -- '--ignore-missing-args.*cpan/Math-BigInt-FastCalc/t' "$PERLBASE_MK" || { echo "ERROR: Perl missing-test-directory workaround was not applied"; exit 1; }
+else
+    echo "ERROR: Perl package recipe not found at $PERLBASE_MK"
+    exit 1
+fi
+
 # Install and verify iStore from its dedicated feed (added in diy-part1.sh).
 ./scripts/feeds install -d y -p istore luci-app-store
 [ -f package/feeds/istore/luci-app-store/Makefile ] || { echo "ERROR: iStore LuCI package was not installed from the istore feed"; exit 1; }
