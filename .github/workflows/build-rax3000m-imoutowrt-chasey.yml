@@ -150,6 +150,20 @@ jobs:
       uses: mxschmitt/action-tmate@v3
       if: (github.event.inputs.ssh == 'true' && github.event.inputs.ssh  != 'false') || contains(github.event.action, 'ssh')
 
+    - name: Restore compiler cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.ccache
+        key: openwrt-ccache-${{ runner.os }}-${{ hashFiles('rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config') }}
+        restore-keys: |
+          openwrt-ccache-${{ runner.os }}-
+
+    - name: Configure compiler cache
+      run: |
+        mkdir -p "$HOME/.ccache"
+        ccache -M 5G
+        ccache -s
+
     - name: Download package
       id: package
       run: |
@@ -230,7 +244,7 @@ jobs:
 
     - name: Generate release tag
       id: tag
-      if: env.UPLOAD_RELEASE == 'true' && !cancelled()
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
         echo "release_tag=$(date +"%Y.%m.%d-%H%M-immortalwrt-6.12-cmcc_rax3000m")" >> $GITHUB_OUTPUT
         touch release.txt
