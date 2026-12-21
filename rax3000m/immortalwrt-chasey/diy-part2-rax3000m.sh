@@ -13,7 +13,7 @@
 # Add backup file and 
 
 # Modify default IP and password
-sed -i 's/192.168.1.1/192.168.2.1/g' package/base-files/files/bin/config_generate
+sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 
 # 修改连接数
 # sed -i 's/net.netfilter.nf_conntrack_max=.*/net.netfilter.nf_conntrack_max=65535/g' package/kernel/linux/files/sysctl-nf-conntrack.conf
@@ -38,7 +38,7 @@ rm -rf feeds/luci/applications/luci-app-openvpn-server
 git clone https://github.com/shawnpxtl/luci-app-openvpn-server.git --depth=1 feeds/luci/applications/luci-app-openvpn-server
 
 # Install and verify iStore from its dedicated feed (added in diy-part1.sh).
-./scripts/feeds install -p istore luci-app-store
+./scripts/feeds install -d y -p istore luci-app-store
 [ -f package/feeds/istore/luci-app-store/Makefile ] || { echo "ERROR: iStore LuCI package was not installed from the istore feed"; exit 1; }
 
 # Add HomeProxy from the official ImmortalWrt repository.
@@ -50,7 +50,7 @@ git clone --depth 1 https://github.com/immortalwrt/homeproxy.git package/luci-ap
 [ -f package/luci-app-homeproxy/Makefile ] || { echo "ERROR: HomeProxy Makefile missing"; exit 1; }
 
 # Install and verify CUPSD from sirpdboy's dedicated feed.
-./scripts/feeds install -p cupsd luci-app-cupsd cups
+./scripts/feeds install -d y -p cupsd luci-app-cupsd cups
 [ -f package/feeds/cupsd/luci-app-cupsd/Makefile ] || { echo "ERROR: luci-app-cupsd was not installed from the cupsd feed"; exit 1; }
 
 # 添加核心温度的显示
