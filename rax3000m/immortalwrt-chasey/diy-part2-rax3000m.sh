@@ -42,7 +42,7 @@ git clone https://github.com/shawnpxtl/luci-app-openvpn-server.git --depth=1 fee
 PERLBASE_MK="feeds/packages/lang/perl/perlbase.mk"
 if [ -f "$PERLBASE_MK" ]; then
     if grep -q 'cpan/Math-BigInt-FastCalc/t' "$PERLBASE_MK" && ! grep -q -- '--ignore-missing-args' "$PERLBASE_MK"; then
-        sed -i '/cpan\\/Math-BigInt-FastCalc\\/t/s/rsync --relative/rsync --ignore-missing-args --relative/' "$PERLBASE_MK"
+        sed -i '\|cpan/Math-BigInt-FastCalc/t|s|rsync --relative|rsync --ignore-missing-args --relative|' "$PERLBASE_MK"
     fi
     grep -q -- '--ignore-missing-args.*cpan/Math-BigInt-FastCalc/t' "$PERLBASE_MK" || { echo "ERROR: Perl missing-test-directory workaround was not applied"; exit 1; }
 else
