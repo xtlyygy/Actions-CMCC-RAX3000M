@@ -46,10 +46,10 @@ fi
 ./scripts/feeds install -d y -p nas_luci luci-app-quickstart
 [ -f package/feeds/nas/quickstart/Makefile ] || { echo "ERROR: QuickStart backend package missing"; exit 1; }
 [ -f package/feeds/nas_luci/luci-app-quickstart/Makefile ] || { echo "ERROR: QuickStart LuCI package missing"; exit 1; }
-# Re-assert the selected QuickStart packages after feed installation. Some feed-install
-# paths can rewrite package selections in .config; keep the backend and LuCI frontend paired.
+# Re-assert QuickStart selections after feed installation so the paired packages stay enabled.
 sed -i '/^CONFIG_PACKAGE_quickstart=/d; /^CONFIG_PACKAGE_luci-app-quickstart=/d' .config
-printf '%s\\n' 'CONFIG_PACKAGE_quickstart=y' 'CONFIG_PACKAGE_luci-app-quickstart=y' >> .config
+echo 'CONFIG_PACKAGE_quickstart=y' >> .config
+echo 'CONFIG_PACKAGE_luci-app-quickstart=y' >> .config
 grep -q '^CONFIG_PACKAGE_quickstart=y
 
 # Install and verify JavaScript Time Control.
