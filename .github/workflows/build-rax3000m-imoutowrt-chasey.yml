@@ -168,10 +168,13 @@ jobs:
     - name: Restore compiler cache
       uses: actions/cache@v4
       with:
-        path: ~/.ccache
-        key: openwrt-ccache-${{ runner.os }}-${{ hashFiles('rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config') }}
+        path: |
+          ~/.ccache
+          openwrt/dl
+        key: openwrt-cache-${{ runner.os }}-${{ hashFiles('rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config') }}-${{ github.sha }}
         restore-keys: |
-          openwrt-ccache-${{ runner.os }}-
+          openwrt-cache-${{ runner.os }}-${{ hashFiles('rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config') }}-
+          openwrt-cache-${{ runner.os }}-
         # Preserve compiler objects even if a later packaging step fails.
         save-always: true
 
