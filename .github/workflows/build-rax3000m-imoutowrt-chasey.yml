@@ -170,7 +170,7 @@ jobs:
       with:
         path: |
           ~/.ccache
-          openwrt/dl
+          /workdir/openwrt/dl
         key: openwrt-cache-${{ runner.os }}-${{ hashFiles('rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config') }}-${{ github.sha }}
         restore-keys: |
           openwrt-cache-${{ runner.os }}-${{ hashFiles('rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config') }}-
