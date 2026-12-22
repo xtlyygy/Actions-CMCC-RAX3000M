@@ -170,7 +170,15 @@ jobs:
         cd openwrt
         make defconfig
         echo "===== Zabbix package selections after make defconfig ====="
-        grep -E '^CONFIG_PACKAGE_zabbix[^=]*=(y|m)
+        grep -E '^CONFIG_PACKAGE_zabbix[^=]*=[ym]' .config || true
+        echo "===== Zabbix build options ====="
+        grep '^CONFIG_ZABBIX_' .config || true
+        if grep -Eq '^CONFIG_PACKAGE_zabbix[^=]*=[ym]' .config; then
+          echo "ERROR: A Zabbix package is enabled after make defconfig; stopping before firmware compilation."
+          exit 1
+        fi
+        echo "OK: No Zabbix package is selected."
+        make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
         
