@@ -24,13 +24,14 @@ rm -rf feeds/luci/applications/luci-app-openclash
 git clone https://github.com/vernesong/OpenClash.git --depth=1 feeds/luci/applications/luci-app-openclash
 
 # Work around Perl 5.40 rsync packaging encountering optional missing test directories.
-# Apply the rsync option to Perl's relative-copy commands, then verify the option exists.
-PERLBASE_MK="feeds/packages/lang/perl/perlbase.mk"
-if [ -f "$PERLBASE_MK" ]; then
-    sed -i 's/rsync --relative/rsync --ignore-missing-args --relative/g' "$PERLBASE_MK"
-    grep -q -- '--ignore-missing-args' "$PERLBASE_MK" || { echo "ERROR: Perl rsync workaround was not applied"; exit 1; }
+# The rsync commands used by InstallBaseTests are defined in perlmod.mk, not perlbase.mk.
+PERLMOD_MK="feeds/packages/lang/perl/perlmod.mk"
+if [ -f "$PERLMOD_MK" ]; then
+    sed -i 's/rsync --relative/rsync --ignore-missing-args --relative/g' "$PERLMOD_MK"
+    RSYNC_PATCH_COUNT=$(grep -c -- 'rsync --ignore-missing-args --relative' "$PERLMOD_MK" || true)
+    [ "$RSYNC_PATCH_COUNT" -ge 2 ] || { echo "ERROR: Perl rsync workaround incomplete (expected 2 commands, found $RSYNC_PATCH_COUNT)"; exit 1; }
 else
-    echo "ERROR: Perl package recipe not found at $PERLBASE_MK"
+    echo "ERROR: Perl module recipe not found at $PERLMOD_MK"
     exit 1
 fi
 
