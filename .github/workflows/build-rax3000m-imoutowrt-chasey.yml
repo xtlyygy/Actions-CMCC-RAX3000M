@@ -172,6 +172,8 @@ jobs:
         key: openwrt-ccache-${{ runner.os }}-${{ hashFiles('rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config') }}
         restore-keys: |
           openwrt-ccache-${{ runner.os }}-
+        # Preserve compiler objects even if a later packaging step fails.
+        save-always: true
 
     - name: Configure compiler cache
       run: |
@@ -202,7 +204,9 @@ jobs:
       run: |
         cd openwrt
         echo -e "$(nproc) thread compile"
-        make -j$(nproc) || make -j1 || make -j1 V=s
+        # Never restart the entire build serially after a failure.
+        make -j$(nproc)
+        ccache -s
         echo "status=success" >> ${GITHUB_OUTPUT}
         grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
         [ -s DEVICE_NAME ] && echo "DEVICE_NAME=_$(cat DEVICE_NAME)" >> $GITHUB_ENV
