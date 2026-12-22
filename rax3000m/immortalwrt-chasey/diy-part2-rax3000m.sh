@@ -10,47 +10,33 @@
 # Description: OpenWrt DIY script part 2 (After Update feeds)
 #
 
-# Add backup file and 
-
-# Modify default IP and password
+# Modify default LAN IP.
 sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 
-# 修改连接数
-# sed -i 's/net.netfilter.nf_conntrack_max=.*/net.netfilter.nf_conntrack_max=65535/g' package/kernel/linux/files/sysctl-nf-conntrack.conf
-# 修正连接数（by ベ七秒鱼ベ）
+# Increase connection tracking limit.
 sed -i '/customized in this file/a net.netfilter.nf_conntrack_max=65535' package/base-files/files/etc/sysctl.conf
 
-# 删除自带老版本OpenClash
-# rm -rf feeds/luci/applications/luci-app-openclash
-# themes添加（svn co 命令意思：指定版本如https://github）
-# git clone https://github.com/xiaoqingfengATGH/luci-theme-infinityfreedom package/luci-theme-infinityfreedom
-# git clone https://github.com/Leo-Jo-My/luci-theme-opentomcat.git package/luci-theme-opentomcat
-# git clone https://github.com/openwrt-develop/luci-theme-atmaterial.git package/luci-theme-atmaterial
-# git clone https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
-
-# 添加额外软件包
-# git clone https://github.com/sirpdboy/luci-app-netdata.git package/luci-app-netdata
-# git clone https://github.com/xiaoxiao29/luci-app-adguardhome.git package/luci-app-adguardhome
+# Install host-side dependency used by the existing workflow.
 sudo apt install -y libfuse-dev
+
+# Refresh OpenClash and the repository's existing OpenVPN server package.
 rm -rf feeds/luci/applications/luci-app-openclash
 git clone https://github.com/vernesong/OpenClash.git --depth=1 feeds/luci/applications/luci-app-openclash
 rm -rf feeds/luci/applications/luci-app-openvpn-server
 git clone https://github.com/shawnpxtl/luci-app-openvpn-server.git --depth=1 feeds/luci/applications/luci-app-openvpn-server
 
-# Work around Perl 5.40 packaging referencing an optional test directory
-# absent from the source archive (rsync error 23).
+# Work around Perl 5.40 rsync packaging encountering optional missing test directories.
+# Apply the rsync option to Perl's relative-copy commands, then verify the option exists.
 PERLBASE_MK="feeds/packages/lang/perl/perlbase.mk"
 if [ -f "$PERLBASE_MK" ]; then
-    if grep -q 'cpan/Math-BigInt-FastCalc/t' "$PERLBASE_MK" && ! grep -q -- '--ignore-missing-args' "$PERLBASE_MK"; then
-        sed -i '\|cpan/Math-BigInt-FastCalc/t|s|rsync --relative|rsync --ignore-missing-args --relative|' "$PERLBASE_MK"
-    fi
-    grep -q -- '--ignore-missing-args.*cpan/Math-BigInt-FastCalc/t' "$PERLBASE_MK" || { echo "ERROR: Perl missing-test-directory workaround was not applied"; exit 1; }
+    sed -i 's/rsync --relative/rsync --ignore-missing-args --relative/g' "$PERLBASE_MK"
+    grep -q -- '--ignore-missing-args' "$PERLBASE_MK" || { echo "ERROR: Perl rsync workaround was not applied"; exit 1; }
 else
     echo "ERROR: Perl package recipe not found at $PERLBASE_MK"
     exit 1
 fi
 
-# Install and verify iStore from its dedicated feed (added in diy-part1.sh).
+# Install and verify iStore from its dedicated feed.
 ./scripts/feeds install -d y -p istore luci-app-store
 [ -f package/feeds/istore/luci-app-store/Makefile ] || { echo "ERROR: iStore LuCI package was not installed from the istore feed"; exit 1; }
 
@@ -62,34 +48,16 @@ fi
 git clone --depth 1 https://github.com/immortalwrt/homeproxy.git package/luci-app-homeproxy
 [ -f package/luci-app-homeproxy/Makefile ] || { echo "ERROR: HomeProxy Makefile missing"; exit 1; }
 
-# Install and verify gaobin89 JavaScript Time Control from its pinned js branch.
+# Install and verify JavaScript Time Control.
 ./scripts/feeds install -d y -p timecontrol luci-app-timecontrol
 [ -f package/feeds/timecontrol/luci-app-timecontrol/Makefile ] || { echo "ERROR: luci-app-timecontrol was not installed from the timecontrol feed"; exit 1; }
-grep -q '^CONFIG_PACKAGE_luci-app-timecontrol=y
+grep -q '^CONFIG_PACKAGE_luci-app-timecontrol=y$' .config || { echo "ERROR: luci-app-timecontrol is not enabled in .config"; exit 1; }
 
-# Install and verify CUPSD from sirpdboy's dedicated feed.
+# Install and verify CUPSD.
 ./scripts/feeds install -d y -p cupsd luci-app-cupsd cups
 [ -f package/feeds/cupsd/luci-app-cupsd/Makefile ] || { echo "ERROR: luci-app-cupsd was not installed from the cupsd feed"; exit 1; }
 
-# 添加核心温度的显示
-# sed -i 's|pcdata(boardinfo.system or "?")|luci.sys.exec("uname -m") or "?"|g' feeds/luci/modules/luci-mod-admin-full/luasrc/view/admin_status/index.htm
-# sed -i 's/or "1"%>/or "1"%> ( <%=luci.sys.exec("expr `cat \/sys\/class\/thermal\/thermal_zone0\/temp` \/ 1000") or "?"%> \&#8451; ) /g' feeds/luci/modules/luci-mod-admin-full/luasrc/view/admin_status/index.htm
-
-# Modify NTP Server
-sed -i "s/0.openwrt.pool.ntp.org/ntp.aliyun.com/g" package/base-files/files/bin/config_generate
-sed -i "s/1.openwrt.pool.ntp.org/cn.ntp.org.cn/g" package/base-files/files/bin/config_generate
-sed -i "s/2.openwrt.pool.ntp.org/cn.pool.ntp.org/g" package/base-files/files/bin/config_generate
- .config || { echo "ERROR: luci-app-timecontrol is not enabled in .config"; exit 1; }
-
-# Install and verify CUPSD from sirpdboy's dedicated feed.
-./scripts/feeds install -d y -p cupsd luci-app-cupsd cups
-[ -f package/feeds/cupsd/luci-app-cupsd/Makefile ] || { echo "ERROR: luci-app-cupsd was not installed from the cupsd feed"; exit 1; }
-
-# 添加核心温度的显示
-# sed -i 's|pcdata(boardinfo.system or "?")|luci.sys.exec("uname -m") or "?"|g' feeds/luci/modules/luci-mod-admin-full/luasrc/view/admin_status/index.htm
-# sed -i 's/or "1"%>/or "1"%> ( <%=luci.sys.exec("expr `cat \/sys\/class\/thermal\/thermal_zone0\/temp` \/ 1000") or "?"%> \&#8451; ) /g' feeds/luci/modules/luci-mod-admin-full/luasrc/view/admin_status/index.htm
-
-# Modify NTP Server
+# Modify NTP servers.
 sed -i "s/0.openwrt.pool.ntp.org/ntp.aliyun.com/g" package/base-files/files/bin/config_generate
 sed -i "s/1.openwrt.pool.ntp.org/cn.ntp.org.cn/g" package/base-files/files/bin/config_generate
 sed -i "s/2.openwrt.pool.ntp.org/cn.pool.ntp.org/g" package/base-files/files/bin/config_generate
