@@ -11,6 +11,14 @@
 name: Build RAX3000M ImmortalWrt (chasey-6.12)
 
 on:
+  push:
+    branches:
+      - master
+    paths:
+      - '.github/workflows/build-rax3000m-imoutowrt-chasey.yml'
+      - 'diy-part1.sh'
+      - 'rax3000m/immortalwrt-chasey/diy-part2-rax3000m.sh'
+      - 'rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config'
   # 1. 允许被 update-checker.yml 调用 (这修复了上一个错误)
   workflow_call:
     inputs:
