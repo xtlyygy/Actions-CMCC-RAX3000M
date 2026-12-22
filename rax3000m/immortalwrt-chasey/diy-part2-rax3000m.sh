@@ -19,11 +19,9 @@ sed -i '/customized in this file/a net.netfilter.nf_conntrack_max=65535' package
 # Install host-side dependency used by the existing workflow.
 sudo apt install -y libfuse-dev
 
-# Refresh OpenClash and the repository's existing OpenVPN server package.
+# Refresh OpenClash.
 rm -rf feeds/luci/applications/luci-app-openclash
 git clone https://github.com/vernesong/OpenClash.git --depth=1 feeds/luci/applications/luci-app-openclash
-rm -rf feeds/luci/applications/luci-app-openvpn-server
-git clone https://github.com/shawnpxtl/luci-app-openvpn-server.git --depth=1 feeds/luci/applications/luci-app-openvpn-server
 
 # Work around Perl 5.40 rsync packaging encountering optional missing test directories.
 # Apply the rsync option to Perl's relative-copy commands, then verify the option exists.
