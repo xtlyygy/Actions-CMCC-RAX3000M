@@ -37,6 +37,22 @@ else
     exit 1
 fi
 
+# Perl 5.40 already ships App/* and TAP/* as perlbase-app/perlbase-tap.
+# perl-test-harness must not package a second copy of those core modules.
+PERL_TEST_HARNESS_MK="feeds/packages/lang/perl/perl-test-harness/Makefile"
+if [ -f "$PERL_TEST_HARNESS_MK" ]; then
+    grep -q '^  DEPENDS:=perl ' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: Unexpected perl-test-harness dependencies; refusing an unsafe patch"; exit 1; }
+    grep -q '\$(1),App auto/Test TAP Test' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: Unexpected perl-test-harness install list; refusing an unsafe patch"; exit 1; }
+    sed -i 's/^  DEPENDS:=perl /  DEPENDS:=perl +perlbase-app /' "$PERL_TEST_HARNESS_MK"
+    sed -i 's/\$(1),App auto\/Test TAP Test/\$(1),auto\/Test Test/' "$PERL_TEST_HARNESS_MK"
+    grep -q '^  DEPENDS:=perl +perlbase-app ' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: perl-test-harness dependency patch failed"; exit 1; }
+    grep -q '\$(1),auto/Test Test' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: perl-test-harness install patch failed"; exit 1; }
+    ! grep -q '\$(1),App auto/Test TAP Test' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: Duplicate App/TAP modules remain in perl-test-harness"; exit 1; }
+else
+    echo "ERROR: perl-test-harness recipe not found at $PERL_TEST_HARNESS_MK"
+    exit 1
+fi
+
 # Install and verify iStore from its dedicated feed.
 ./scripts/feeds install -d y -p istore luci-app-store
 [ -f package/feeds/istore/luci-app-store/Makefile ] || { echo "ERROR: iStore LuCI package was not installed from the istore feed"; exit 1; }
