@@ -54,6 +54,10 @@ else
 fi
 
 
+# Install iStore software center (required by the official QuickStart LuCI frontend).
+./scripts/feeds install -d y -p istore luci-app-store
+[ -f package/feeds/istore/luci-app-store/Makefile ] || { echo "ERROR: iStore software center package missing"; exit 1; }
+
 # Install the paired official QuickStart backend and LuCI frontend.
 ./scripts/feeds install -d y -p nas quickstart
 ./scripts/feeds install -d y -p nas_luci luci-app-quickstart
