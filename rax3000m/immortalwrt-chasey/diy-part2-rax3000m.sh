@@ -37,17 +37,49 @@ else
     exit 1
 fi
 
-# Perl 5.40 already ships App/* and TAP/* as perlbase-app/perlbase-tap.
-# perl-test-harness must not package a second copy of those core modules.
+# Perl 5.40 core packages already provide App/*, TAP/* and Test/Harness.pm.
+# Keep only auto/Test from perl-test-harness to avoid duplicate ownership.
 PERL_TEST_HARNESS_MK="feeds/packages/lang/perl/perl-test-harness/Makefile"
 if [ -f "$PERL_TEST_HARNESS_MK" ]; then
     grep -q '^  DEPENDS:=perl ' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: Unexpected perl-test-harness dependencies; refusing an unsafe patch"; exit 1; }
     grep -q '\$(1),App auto/Test TAP Test' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: Unexpected perl-test-harness install list; refusing an unsafe patch"; exit 1; }
-    sed -i 's/^  DEPENDS:=perl /  DEPENDS:=perl +perlbase-app /' "$PERL_TEST_HARNESS_MK"
-    sed -i 's/\$(1),App auto\/Test TAP Test/\$(1),auto\/Test Test/' "$PERL_TEST_HARNESS_MK"
-    grep -q '^  DEPENDS:=perl +perlbase-app ' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: perl-test-harness dependency patch failed"; exit 1; }
-    grep -q '\$(1),auto/Test Test' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: perl-test-harness install patch failed"; exit 1; }
-    ! grep -q '\$(1),App auto/Test TAP Test' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: Duplicate App/TAP modules remain in perl-test-harness"; exit 1; }
+    sed -i 's/^  DEPENDS:=perl /  DEPENDS:=perl +perlbase-app +perlbase-test /' "$PERL_TEST_HARNESS_MK"
+    sed -i 's/\$(1),App auto\/Test TAP Test/\$(1),auto\/Test/' "$PERL_TEST_HARNESS_MK"
+    grep -q '^  DEPENDS:=perl +perlbase-app +perlbase-test ' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: perl-test-harness dependency patch failed"; exit 1; }
+    grep -q '\$(1),auto/Test
+
+# Install and verify iStore from its dedicated feed.
+./scripts/feeds install -d y -p istore luci-app-store
+[ -f package/feeds/istore/luci-app-store/Makefile ] || { echo "ERROR: iStore LuCI package was not installed from the istore feed"; exit 1; }
+
+# Install the paired official QuickStart backend and LuCI frontend.
+./scripts/feeds install -d y -p nas quickstart
+./scripts/feeds install -d y -p nas_luci luci-app-quickstart
+[ -f package/feeds/nas/quickstart/Makefile ] || { echo "ERROR: QuickStart backend package missing"; exit 1; }
+[ -f package/feeds/nas_luci/luci-app-quickstart/Makefile ] || { echo "ERROR: QuickStart LuCI package missing"; exit 1; }
+
+# Re-assert QuickStart selections after feed installation so the paired packages stay enabled.
+sed -i '/^CONFIG_PACKAGE_quickstart=/d; /^CONFIG_PACKAGE_luci-app-quickstart=/d' .config
+echo 'CONFIG_PACKAGE_quickstart=y' >> .config
+echo 'CONFIG_PACKAGE_luci-app-quickstart=y' >> .config
+grep -q '^CONFIG_PACKAGE_quickstart=y$' .config || { echo "ERROR: quickstart is not enabled in .config"; exit 1; }
+grep -q '^CONFIG_PACKAGE_luci-app-quickstart=y$' .config || { echo "ERROR: luci-app-quickstart is not enabled in .config"; exit 1; }
+
+# Install and verify JavaScript Time Control.
+./scripts/feeds install -d y -p timecontrol luci-app-timecontrol
+[ -f package/feeds/timecontrol/luci-app-timecontrol/Makefile ] || { echo "ERROR: luci-app-timecontrol was not installed from the timecontrol feed"; exit 1; }
+grep -q '^CONFIG_PACKAGE_luci-app-timecontrol=y$' .config || { echo "ERROR: luci-app-timecontrol is not enabled in .config"; exit 1; }
+
+# Install and verify CUPSD.
+./scripts/feeds install -d y -p cupsd luci-app-cupsd cups
+[ -f package/feeds/cupsd/luci-app-cupsd/Makefile ] || { echo "ERROR: luci-app-cupsd was not installed from the cupsd feed"; exit 1; }
+
+# Modify NTP servers.
+sed -i "s/0.openwrt.pool.ntp.org/ntp.aliyun.com/g" package/base-files/files/bin/config_generate
+sed -i "s/1.openwrt.pool.ntp.org/cn.ntp.org.cn/g" package/base-files/files/bin/config_generate
+sed -i "s/2.openwrt.pool.ntp.org/cn.pool.ntp.org/g" package/base-files/files/bin/config_generate
+ "$PERL_TEST_HARNESS_MK" || { echo "ERROR: perl-test-harness install patch failed"; exit 1; }
+    ! grep -q '\$(1),App auto/Test TAP Test' "$PERL_TEST_HARNESS_MK" || { echo "ERROR: Duplicate core modules remain in perl-test-harness"; exit 1; }
 else
     echo "ERROR: perl-test-harness recipe not found at $PERL_TEST_HARNESS_MK"
     exit 1
