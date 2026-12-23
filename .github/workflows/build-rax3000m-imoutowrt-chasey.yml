@@ -171,9 +171,13 @@ jobs:
         path: |
           ~/.ccache
           /workdir/openwrt/dl
-        key: openwrt-cache-${{ runner.os }}-${{ hashFiles('rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config') }}-${{ github.sha }}
+        # The config file is moved into openwrt/.config before this step, so hashFiles()
+        # against its original repository path returns an empty string. Use a stable
+        # target/feed key so previous compiler caches can actually be restored.
+        key: openwrt-cache-${{ runner.os }}-rax3000m-25.12-${{ github.sha }}
         restore-keys: |
-          openwrt-cache-${{ runner.os }}-${{ hashFiles('rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config') }}-
+          openwrt-cache-${{ runner.os }}-rax3000m-25.12-
+          openwrt-cache-${{ runner.os }}-rax3000m-
           openwrt-cache-${{ runner.os }}-
         # Preserve compiler objects even if a later packaging step fails.
         save-always: true
@@ -208,7 +212,14 @@ jobs:
         cd openwrt
         echo -e "$(nproc) thread compile"
         # Never restart the entire build serially after a failure.
-        make -j$(nproc)
+        # If world fails during package/install, retry that final stage serially
+        # with verbose output so the actual package conflict is visible in Actions logs.
+        if ! make -j$(nproc); then
+          echo "===== Diagnostic retry: package/install (serial, verbose) ====="
+          make package/install -j1 V=s || true
+          ccache -s || true
+          exit 1
+        fi
         ccache -s
         echo "status=success" >> ${GITHUB_OUTPUT}
         grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
