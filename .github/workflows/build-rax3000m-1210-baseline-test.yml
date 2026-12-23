@@ -1,0 +1,130 @@
+name: RAX3000M - 12月10日旧流程对照测试（当前插件配置）
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  REPO_URL: https://github.com/chasey-dev/immortalwrt-mt798x-rebase
+  REPO_COMMIT: 6b6cb49719cc3ec228ee373fe767ddf48c525a70
+  CONFIG_FILE: rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config
+  DIY_P1_SH: diy-part1.sh
+  DIY_P2_SH: rax3000m/immortalwrt-chasey/diy-part2-rax3000m.sh
+  TZ: Asia/Shanghai
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout repository (master)
+        uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - name: Initialization environment
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y ack antlr3 aria2 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache cmake cpio curl device-tree-compiler fastjar flex gawk gettext gcc-multilib g++-multilib \
+            git gperf haveged help2man intltool libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libncurses5-dev libncursesw5-dev libreadline-dev libssl-dev libtool lrzsz \
+            mkisofs msmtp nano ninja-build p7zip p7zip-full patch pkgconf python2.7 python3 python3-pip libpython3-dev qemu-utils \
+            rsync scons squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev time gn
+          sudo apt-get clean
+          sudo timedatectl set-timezone "$TZ"
+          sudo mkdir -p /workdir
+          sudo chown "$USER:$GROUPS" /workdir
+          df -hT
+
+      - name: Clone the pinned ImmortalWrt source
+        working-directory: /workdir
+        run: |
+          set -euo pipefail
+          git init openwrt
+          cd openwrt
+          git remote add origin "$REPO_URL"
+          git fetch --depth=1 origin "$REPO_COMMIT"
+          git checkout --detach FETCH_HEAD
+          echo "SOURCE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          git show -s --format='Source commit: %H%nCommit date: %cI%nSubject: %s'
+          ln -s /workdir/openwrt "$GITHUB_WORKSPACE/openwrt"
+
+      - name: Load custom feeds (same DIY part 1 as current master)
+        run: |
+          set -euo pipefail
+          chmod +x "$DIY_P1_SH"
+          cd openwrt
+          "$GITHUB_WORKSPACE/$DIY_P1_SH"
+
+      - name: Update feeds
+        run: |
+          set -euo pipefail
+          cd openwrt
+          ./scripts/feeds update -a
+
+      - name: Install feeds
+        run: |
+          set -euo pipefail
+          cd openwrt
+          ./scripts/feeds install -a
+
+      - name: Load current master configuration and DIY part 2
+        run: |
+          set -euo pipefail
+          test -f "$CONFIG_FILE"
+          cp "$CONFIG_FILE" openwrt/.config
+          chmod +x "$DIY_P2_SH"
+          cd openwrt
+          "$GITHUB_WORKSPACE/$DIY_P2_SH"
+
+      - name: Download package sources
+        run: |
+          set -euo pipefail
+          cd openwrt
+          make defconfig
+          make download -j8
+          find dl -size -1024c -exec ls -l {} \;
+          find dl -size -1024c -exec rm -f {} \;
+
+      - name: Compile firmware (single attempt)
+        id: compile
+        run: |
+          set -euo pipefail
+          cd openwrt
+          echo "Compiling with $(nproc) parallel jobs"
+          make -j"$(nproc)"
+          grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
+          if [ -s DEVICE_NAME ]; then
+            echo "DEVICE_NAME=_$(cat DEVICE_NAME)" >> "$GITHUB_ENV"
+          fi
+          echo "FILE_DATE=_$(date +'%Y%m%d%H%M')" >> "$GITHUB_ENV"
+
+      - name: Organize firmware and all packages
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          test -d openwrt/bin/targets
+          tar -zcf AllPackages.tar.gz -C openwrt/bin/packages .
+          find openwrt/bin/targets -mindepth 2 -maxdepth 2 -type d -print
+          cp AllPackages.tar.gz openwrt/bin/targets/*/*/
+          find openwrt/bin/targets -type f -maxdepth 4 -printf '%p %s bytes\n'
+
+      - name: Upload firmware artifact (no Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAX3000M-old-workflow-current-config${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+          path: |
+            openwrt/bin/targets/
+            AllPackages.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
