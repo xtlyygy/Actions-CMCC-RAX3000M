@@ -53,9 +53,6 @@ else
     exit 1
 fi
 
-# Install and verify iStore from its dedicated feed.
-./scripts/feeds install -d y -p istore luci-app-store
-[ -f package/feeds/istore/luci-app-store/Makefile ] || { echo "ERROR: iStore LuCI package was not installed from the istore feed"; exit 1; }
 
 # Install the paired official QuickStart backend and LuCI frontend.
 ./scripts/feeds install -d y -p nas quickstart
