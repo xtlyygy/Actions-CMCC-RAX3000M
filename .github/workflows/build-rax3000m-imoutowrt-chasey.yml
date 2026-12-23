@@ -193,6 +193,21 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        echo "===== Required LuCI package selections after make defconfig ====="
+        for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: Required package ${pkg} was deselected by make defconfig."
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
+        for pkg in quickstart cups; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: Required backend package ${pkg} was deselected by make defconfig."
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
         echo "===== Zabbix package selections after make defconfig ====="
         grep -E '^CONFIG_PACKAGE_zabbix[^=]*=[ym]' .config || true
         echo "===== Zabbix build options ====="
@@ -220,6 +235,14 @@ jobs:
           ccache -s || true
           exit 1
         fi
+        echo "===== Verify required package IPKs ====="
+        for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd quickstart cups; do
+          if ! find bin/packages -type f -name "${pkg}_*.ipk" -print -quit | grep -q .; then
+            echo "ERROR: Required package IPK was not generated: ${pkg}"
+            exit 1
+          fi
+          echo "OK: generated ${pkg} IPK."
+        done
         ccache -s
         echo "status=success" >> ${GITHUB_OUTPUT}
         grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
