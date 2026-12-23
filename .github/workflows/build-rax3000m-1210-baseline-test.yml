@@ -91,6 +91,88 @@ jobs:
           set -euo pipefail
           cd openwrt
           make defconfig
+          echo "Checking selected iStore and TimeControl packages after defconfig"
+          grep -q '^CONFIG_PACKAGE_luci-app-store=y
+          find dl -size -1024c -exec ls -l {} \;
+          find dl -size -1024c -exec rm -f {} \;
+
+      - name: Compile firmware (single attempt)
+        id: compile
+        run: |
+          set -euo pipefail
+          cd openwrt
+          echo "Compiling with $(nproc) parallel jobs"
+          make -j"$(nproc)"
+          echo "Verifying generated iStore and TimeControl packages"
+          find bin/packages -type f -name 'luci-app-store_*.ipk' -print -quit | grep -q . || { echo "ERROR: iStore IPK was not generated"; exit 1; }
+          find bin/packages -type f -name 'luci-app-timecontrol_*.ipk' -print -quit | grep -q . || { echo "ERROR: TimeControl IPK was not generated"; exit 1; }
+          grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
+          if [ -s DEVICE_NAME ]; then
+            echo "DEVICE_NAME=_$(cat DEVICE_NAME)" >> "$GITHUB_ENV"
+          fi
+          echo "FILE_DATE=_$(date +'%Y%m%d%H%M')" >> "$GITHUB_ENV"
+
+      - name: Organize firmware and all packages
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          test -d openwrt/bin/targets
+          tar -zcf AllPackages.tar.gz -C openwrt/bin/packages .
+          find openwrt/bin/targets -mindepth 2 -maxdepth 2 -type d -print
+          cp AllPackages.tar.gz openwrt/bin/targets/*/*/
+          find openwrt/bin/targets -type f -maxdepth 4 -printf '%p %s bytes\n'
+
+      - name: Upload firmware artifact (no Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAX3000M-old-workflow-current-config${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+          path: |
+            openwrt/bin/targets/
+            AllPackages.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+ .config || { echo "ERROR: iStore was deselected by defconfig"; exit 1; }
+          grep -q '^CONFIG_PACKAGE_luci-app-timecontrol=y
+          find dl -size -1024c -exec ls -l {} \;
+          find dl -size -1024c -exec rm -f {} \;
+
+      - name: Compile firmware (single attempt)
+        id: compile
+        run: |
+          set -euo pipefail
+          cd openwrt
+          echo "Compiling with $(nproc) parallel jobs"
+          make -j"$(nproc)"
+          grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
+          if [ -s DEVICE_NAME ]; then
+            echo "DEVICE_NAME=_$(cat DEVICE_NAME)" >> "$GITHUB_ENV"
+          fi
+          echo "FILE_DATE=_$(date +'%Y%m%d%H%M')" >> "$GITHUB_ENV"
+
+      - name: Organize firmware and all packages
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          test -d openwrt/bin/targets
+          tar -zcf AllPackages.tar.gz -C openwrt/bin/packages .
+          find openwrt/bin/targets -mindepth 2 -maxdepth 2 -type d -print
+          cp AllPackages.tar.gz openwrt/bin/targets/*/*/
+          find openwrt/bin/targets -type f -maxdepth 4 -printf '%p %s bytes\n'
+
+      - name: Upload firmware artifact (no Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAX3000M-old-workflow-current-config${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+          path: |
+            openwrt/bin/targets/
+            AllPackages.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+ .config || { echo "ERROR: TimeControl was deselected by defconfig"; exit 1; }
+          test -f package/feeds/istore/luci-app-store/Makefile
+          test -f package/feeds/timecontrol/luci-app-timecontrol/Makefile
           make download -j8
           find dl -size -1024c -exec ls -l {} \;
           find dl -size -1024c -exec rm -f {} \;
