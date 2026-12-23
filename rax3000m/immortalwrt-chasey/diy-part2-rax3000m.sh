@@ -53,49 +53,18 @@ else
     exit 1
 fi
 
-
 # Install iStore software center (required by the official QuickStart LuCI frontend).
 ./scripts/feeds install -d y -p istore luci-app-store
 [ -f package/feeds/istore/luci-app-store/Makefile ] || { echo "ERROR: iStore software center package missing"; exit 1; }
-
-# Explicitly keep iStore selected in the current master configuration.
 sed -i '/^CONFIG_PACKAGE_luci-app-store=/d' .config
 echo 'CONFIG_PACKAGE_luci-app-store=y' >> .config
-grep -q '^CONFIG_PACKAGE_luci-app-store=y
-./scripts/feeds install -d y -p nas quickstart
-./scripts/feeds install -d y -p nas_luci luci-app-quickstart
-[ -f package/feeds/nas/quickstart/Makefile ] || { echo "ERROR: QuickStart backend package missing"; exit 1; }
-[ -f package/feeds/nas_luci/luci-app-quickstart/Makefile ] || { echo "ERROR: QuickStart LuCI package missing"; exit 1; }
-
-# Re-assert QuickStart selections after feed installation so the paired packages stay enabled.
-sed -i '/^CONFIG_PACKAGE_quickstart=/d; /^CONFIG_PACKAGE_luci-app-quickstart=/d' .config
-echo 'CONFIG_PACKAGE_quickstart=y' >> .config
-echo 'CONFIG_PACKAGE_luci-app-quickstart=y' >> .config
-grep -q '^CONFIG_PACKAGE_quickstart=y$' .config || { echo "ERROR: quickstart is not enabled in .config"; exit 1; }
-grep -q '^CONFIG_PACKAGE_luci-app-quickstart=y$' .config || { echo "ERROR: luci-app-quickstart is not enabled in .config"; exit 1; }
-
-# Install and verify JavaScript Time Control.
-./scripts/feeds install -d y -p timecontrol luci-app-timecontrol
-[ -f package/feeds/timecontrol/luci-app-timecontrol/Makefile ] || { echo "ERROR: luci-app-timecontrol was not installed from the timecontrol feed"; exit 1; }
-grep -q '^CONFIG_PACKAGE_luci-app-timecontrol=y$' .config || { echo "ERROR: luci-app-timecontrol is not enabled in .config"; exit 1; }
-
-# Install and verify CUPSD.
-./scripts/feeds install -d y -p cupsd luci-app-cupsd cups
-[ -f package/feeds/cupsd/luci-app-cupsd/Makefile ] || { echo "ERROR: luci-app-cupsd was not installed from the cupsd feed"; exit 1; }
-
-# Modify NTP servers.
-sed -i "s/0.openwrt.pool.ntp.org/ntp.aliyun.com/g" package/base-files/files/bin/config_generate
-sed -i "s/1.openwrt.pool.ntp.org/cn.ntp.org.cn/g" package/base-files/files/bin/config_generate
-sed -i "s/2.openwrt.pool.ntp.org/cn.pool.ntp.org/g" package/base-files/files/bin/config_generate
- .config || { echo "ERROR: luci-app-store is not enabled in .config"; exit 1; }
+grep -q '^CONFIG_PACKAGE_luci-app-store=y$' .config || { echo "ERROR: luci-app-store is not enabled in .config"; exit 1; }
 
 # Install the paired official QuickStart backend and LuCI frontend.
 ./scripts/feeds install -d y -p nas quickstart
 ./scripts/feeds install -d y -p nas_luci luci-app-quickstart
 [ -f package/feeds/nas/quickstart/Makefile ] || { echo "ERROR: QuickStart backend package missing"; exit 1; }
 [ -f package/feeds/nas_luci/luci-app-quickstart/Makefile ] || { echo "ERROR: QuickStart LuCI package missing"; exit 1; }
-
-# Re-assert QuickStart selections after feed installation so the paired packages stay enabled.
 sed -i '/^CONFIG_PACKAGE_quickstart=/d; /^CONFIG_PACKAGE_luci-app-quickstart=/d' .config
 echo 'CONFIG_PACKAGE_quickstart=y' >> .config
 echo 'CONFIG_PACKAGE_luci-app-quickstart=y' >> .config
