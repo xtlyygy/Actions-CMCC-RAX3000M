@@ -10,8 +10,8 @@ env:
   REPO_URL: https://github.com/chasey-dev/immortalwrt-mt798x-rebase
   REPO_COMMIT: 6b6cb49719cc3ec228ee373fe767ddf48c525a70
   CONFIG_FILE: rax3000m/immortalwrt-chasey/rax3000m-imoutowrt.config
-  DIY_P1_SH: diy-part1.sh
-  DIY_P2_SH: rax3000m/immortalwrt-chasey/diy-part2-rax3000m.sh
+  DIY_P1_SH: rax3000m/immortalwrt-chasey/1210-test-diy-part1.sh
+  DIY_P2_SH: rax3000m/immortalwrt-chasey/1210-test-diy-part2.sh
   TZ: Asia/Shanghai
 
 jobs:
