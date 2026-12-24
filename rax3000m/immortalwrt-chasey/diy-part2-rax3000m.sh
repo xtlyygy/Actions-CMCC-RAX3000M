@@ -123,6 +123,16 @@ grep -q '^CONFIG_PACKAGE_luci-app-timecontrol=y$' .config || { echo "ERROR: luci
 sed -i '/^CONFIG_PACKAGE_luci-app-cupsd=/d' .config
 echo 'CONFIG_PACKAGE_luci-app-cupsd=y' >> .config
 
+# Keep UniShare and its backend, as explicitly requested.
+./scripts/feeds install -d y -p nas unishare
+./scripts/feeds install -d y -p nas_luci luci-app-unishare
+[ -f package/feeds/nas/unishare/Makefile ] || { echo "ERROR: UniShare backend package missing"; exit 1; }
+[ -f package/feeds/nas_luci/luci-app-unishare/Makefile ] || { echo "ERROR: UniShare LuCI package missing"; exit 1; }
+for pkg in unishare luci-app-unishare; do
+    sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
+    echo "CONFIG_PACKAGE_${pkg}=y" >> .config
+done
+
 # Modify NTP servers.
 sed -i "s/0.openwrt.pool.ntp.org/ntp.aliyun.com/g" package/base-files/files/bin/config_generate
 sed -i "s/1.openwrt.pool.ntp.org/cn.ntp.org.cn/g" package/base-files/files/bin/config_generate
