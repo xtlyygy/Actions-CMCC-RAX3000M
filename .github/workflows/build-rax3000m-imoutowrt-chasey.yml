@@ -259,13 +259,14 @@ jobs:
           ccache -s || true
           exit 1
         fi
-        echo "===== Verify required package IPKs ====="
+        echo "===== Verify required package artifacts (IPK/APK) ====="
         for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd quickstart cups; do
-          if ! find bin/packages -type f -name "${pkg}_*.ipk" -print -quit | grep -q .; then
-            echo "ERROR: Required package IPK was not generated: ${pkg}"
+          artifact=$(find bin/packages -type f \\( -name "${pkg}_*.ipk" -o -name "${pkg}-*.apk" \\) -print -quit)
+          if [ -z "$artifact" ]; then
+            echo "ERROR: Required package artifact was not generated: ${pkg} (checked IPK and APK formats)"
             exit 1
           fi
-          echo "OK: generated ${pkg} IPK."
+          echo "OK: generated ${pkg} artifact: $artifact"
         done
         ccache -s
         echo "status=success" >> ${GITHUB_OUTPUT}
