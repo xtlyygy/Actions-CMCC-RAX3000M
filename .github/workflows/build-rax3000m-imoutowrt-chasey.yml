@@ -232,6 +232,29 @@ jobs:
           fi
           echo "OK: ${pkg} remains enabled."
         done
+        echo "===== Verify unwanted packages remain disabled after make defconfig ====="
+        REMOVE_PACKAGES=(
+          docker docker-cli dockerd docker-compose dockermanager luci-app-dockermanager
+          baidudrive luci-app-baidudrive
+          ddnsto luci-app-ddnsto
+          floatip luci-app-floatip
+          linkease linkease-app-entry linkease-common-bin linkease-runtime-transition
+          linkeasefull linkeasefull-web luci-app-linkease luci-app-linkeasefull
+          luci-app-linkeasefull-embed luci-lib-linkeaseauth luci-lib-linkeasefile
+          istoreenhance luci-app-istoreenhance
+          librespeed-cli librespeed-cli-rust librespeed-common luci-app-librespeed
+          luci-app-nikki luci-app-smartdns luci-app-pbr luci-app-homeproxy
+          luci-app-vnstat2 luci-app-banip luci-app-watchcat luci-app-openappfilter
+          luci-app-lucky openvpn luci-app-openvpn luci-app-nlbwmon
+        )
+        for pkg in "${REMOVE_PACKAGES[@]}"; do
+          if grep -qE "^(CONFIG_PACKAGE_${pkg}=(y|m))$" .config; then
+            echo "ERROR: Unwanted package ${pkg} is enabled after make defconfig."
+            grep -E "^CONFIG_PACKAGE_${pkg}=" .config || true
+            exit 1
+          fi
+          echo "OK: ${pkg} remains disabled."
+        done
         echo "===== Zabbix package selections after make defconfig ====="
         grep -E '^CONFIG_PACKAGE_zabbix[^=]*=[ym]' .config || true
         echo "===== Zabbix build options ====="
