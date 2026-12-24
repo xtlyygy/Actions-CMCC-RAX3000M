@@ -298,6 +298,20 @@ jobs:
           exit 1
         fi
         echo "Checking manifest: $manifest"
+        REMOVE_PACKAGES=(
+          docker docker-cli dockerd docker-compose dockermanager luci-app-dockermanager
+          baidudrive luci-app-baidudrive
+          ddnsto luci-app-ddnsto
+          floatip luci-app-floatip
+          linkease linkease-app-entry linkease-common-bin linkease-runtime-transition
+          linkeasefull linkeasefull-web luci-app-linkease luci-app-linkeasefull
+          luci-app-linkeasefull-embed luci-lib-linkeaseauth luci-lib-linkeasefile
+          istoreenhance luci-app-istoreenhance
+          librespeed-cli librespeed-cli-rust librespeed-common luci-app-librespeed
+          nikki luci-app-nikki smartdns luci-app-smartdns pbr luci-app-pbr homeproxy luci-app-homeproxy
+          vnstat2 luci-app-vnstat2 banip luci-app-banip watchcat luci-app-watchcat openappfilter luci-app-openappfilter
+          lucky luci-app-lucky openvpn openvpn-openssl openvpn-mbedtls luci-app-openvpn nlbwmon luci-app-nlbwmon
+        )
         for pkg in "${REMOVE_PACKAGES[@]}"; do
           if grep -Eq "^${pkg}([[:space:]]|$)" "$manifest"; then
             echo "ERROR: Unwanted package ${pkg} is present in final firmware manifest."
