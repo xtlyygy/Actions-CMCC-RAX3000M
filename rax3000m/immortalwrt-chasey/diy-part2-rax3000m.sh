@@ -24,9 +24,9 @@ REMOVE_PACKAGES=(
     luci-app-linkeasefull-embed luci-lib-linkeaseauth luci-lib-linkeasefile
     istoreenhance luci-app-istoreenhance
     librespeed-cli librespeed-cli-rust librespeed-common luci-app-librespeed
-    luci-app-nikki luci-app-smartdns luci-app-pbr luci-app-homeproxy
-    luci-app-vnstat2 luci-app-banip luci-app-watchcat luci-app-openappfilter
-    luci-app-lucky openvpn luci-app-openvpn luci-app-nlbwmon
+    nikki luci-app-nikki smartdns luci-app-smartdns pbr luci-app-pbr homeproxy luci-app-homeproxy
+    vnstat2 luci-app-vnstat2 banip luci-app-banip watchcat luci-app-watchcat openappfilter luci-app-openappfilter
+    lucky luci-app-lucky openvpn openvpn-openssl openvpn-mbedtls luci-app-openvpn nlbwmon luci-app-nlbwmon
 )
 for pkg in "${REMOVE_PACKAGES[@]}"; do
     sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
