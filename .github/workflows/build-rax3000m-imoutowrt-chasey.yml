@@ -193,6 +193,507 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        echo "===== GNU tar feed/Kconfig diagnostics ====="
+        echo "--- packages feed revision ---"
+        git -C feeds/packages rev-parse HEAD || true
+        echo "--- installed tar feed link ---"
+        ls -ld package/feeds/packages/tar || true
+        readlink -f package/feeds/packages/tar || true
+        ls -l package/feeds/packages/tar/Makefile || true
+        echo "--- tar package metadata ---"
+        grep -n -A24 -B3 '^Package: tar
+        for pkg in curl tar libuci-lua mount-utils luci-lib-taskd taskd; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: iStore dependency ${pkg} was not retained by make defconfig."
+            grep -E "^(CONFIG_PACKAGE_${pkg}=|# CONFIG_PACKAGE_${pkg} is not set)" .config || true
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
+        echo "===== Required LuCI package selections after make defconfig ====="
+        for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: Required package ${pkg} was deselected by make defconfig."
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
+        for pkg in quickstart cups; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: Required backend package ${pkg} was deselected by make defconfig."
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
+        echo "===== Zabbix package selections after make defconfig ====="
+        grep -E '^CONFIG_PACKAGE_zabbix[^=]*=[ym]' .config || true
+        echo "===== Zabbix build options ====="
+        grep '^CONFIG_ZABBIX_' .config || true
+        if grep -Eq '^CONFIG_PACKAGE_zabbix[^=]*=[ym]' .config; then
+          echo "ERROR: A Zabbix package is enabled after make defconfig; stopping before firmware compilation."
+          exit 1
+        fi
+        echo "OK: No Zabbix package is selected."
+        make download -j8
+        find dl -size -1024c -exec ls -l {} \;
+        find dl -size -1024c -exec rm -f {} \;
+        
+    - name: Compile the firmware
+      id: compile
+      run: |
+        cd openwrt
+        echo -e "$(nproc) thread compile"
+        # Never restart the entire build serially after a failure.
+        # If world fails during package/install, retry that final stage serially
+        # with verbose output so the actual package conflict is visible in Actions logs.
+        if ! make -j$(nproc); then
+          echo "===== Diagnostic retry: package/install (serial, verbose) ====="
+          make package/install -j1 V=s || true
+          ccache -s || true
+          exit 1
+        fi
+        echo "===== Verify required package IPKs ====="
+        for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd quickstart cups; do
+          if ! find bin/packages -type f -name "${pkg}_*.ipk" -print -quit | grep -q .; then
+            echo "ERROR: Required package IPK was not generated: ${pkg}"
+            exit 1
+          fi
+          echo "OK: generated ${pkg} IPK."
+        done
+        ccache -s
+        echo "status=success" >> ${GITHUB_OUTPUT}
+        grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
+        [ -s DEVICE_NAME ] && echo "DEVICE_NAME=_$(cat DEVICE_NAME)" >> $GITHUB_ENV
+        echo "FILE_DATE=_$(date +"%Y%m%d%H%M")" >> $GITHUB_ENV
+#        [ -s DEVICE_NAME ] && echo "::set-env name=DEVICE_NAME::_$(cat DEVICE_NAME)"
+#        echo "::set-env name=FILE_DATE::_$(date +"%Y%m%d%H%M")"
+
+    - name: Check space usage
+      if: (!cancelled())
+      run: df -hT
+
+    - name: Clean up server space
+      if: steps.compile.outputs.status == 'success' && !cancelled()
+      run: |
+        cd openwrt/
+        rm -rf $(ls . | grep -v "^bin$" | xargs) 2>/dev/null
+        df -hT ${PWD}
+
+    - name: Upload bin directory
+      uses: actions/upload-artifact@master
+      if: steps.compile.outputs.status == 'success' && env.UPLOAD_BIN_DIR == 'true'
+      with:
+        name: OpenWrt_bin${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        path: openwrt/bin
+
+    - name: Organize files
+      id: organize
+      if: steps.compile.outputs.status == 'success' && !cancelled()
+      run: |
+        cd $GITHUB_WORKSPACE
+        tar -zcvf AllPackages.tar.gz openwrt/bin/packages
+        cp AllPackages.tar.gz openwrt/bin/targets/*/*
+        cd openwrt/bin/targets/*/*
+        rm -rf packages config.buildinfo feeds.buildinfo sha256sums version.buildinfo
+        echo "FIRMWARE=$PWD" >> $GITHUB_ENV
+        echo "status=success" >> ${GITHUB_OUTPUT}
+#        echo "::set-env name=FIRMWARE::$PWD"
+        
+    - name: Upload firmware directory
+      uses: actions/upload-artifact@main
+      if: steps.organize.outputs.status == 'success' && !cancelled()
+      with:
+        name: OpenWrt_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        path: ${{ env.FIRMWARE }}
+
+    - name: Upload firmware to cowtransfer
+      id: cowtransfer
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_COWTRANSFER == 'true' && !cancelled()
+      run: |
+        curl -fsSL git.io/file-transfer | sh
+        ./transfer cow --block 2621440 -s -p 64 --no-progress ${FIRMWARE} 2>&1 | tee cowtransfer.log
+        echo "::warning file=cowtransfer.com::$(cat cowtransfer.log | grep https)"
+        echo "url=$(cat cowtransfer.log | grep https | cut -f3 -d" ")" >> $GITHUB_OUTPUT
+
+    - name: Upload firmware to WeTransfer
+      id: wetransfer
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_WETRANSFER == 'true' && !cancelled()
+      run: |
+        curl -fsSL git.io/file-transfer | sh
+        ./transfer wet -s -p 16 --no-progress ${FIRMWARE} 2>&1 | tee wetransfer.log
+        echo "::warning file=wetransfer.com::$(cat wetransfer.log | grep https)"
+        echo "url=$(cat wetransfer.log | grep https | cut -f3 -d" ")" >> $GITHUB_OUTPUT
+
+    - name: Generate release tag
+      id: tag
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
+      run: |
+        echo "release_tag=$(date +"%Y.%m.%d-%H%M-immortalwrt-6.12-cmcc_rax3000m")" >> $GITHUB_OUTPUT
+        touch release.txt
+        echo "cmcc_rax3000m-6.12固件" >> release.txt
+        echo "后台：192.168.10.1" >> release.txt
+        echo "账号：root" >> release.txt
+        echo "密码：无" >> release.txt
+        echo "默认主题：Argon" >> release.txt
+        echo "集成插件：QuickStart OpenClash AdGuardHome CUPSD ttyd TimeControl iStore Samba4 UPnP Argon DDNS-Go WireGuard" >> release.txt
+        echo "编译源码：[点此处查看](https://github.com/chasey-dev/immortalwrt-mt798x-rebase)" >> release.txt
+        echo "status=success" >> $GITHUB_OUTPUT
+
+    - name: Upload firmware to release
+      uses: softprops/action-gh-release@master
+      if: steps.tag.outputs.status == 'success' && !cancelled()
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: ${{ steps.tag.outputs.release_tag }}
+        body_path: release.txt
+        files: ${{ env.FIRMWARE }}/*
+
+    - name: Delete workflow runs
+      uses: Mattraks/delete-workflow-runs@main
+      with:
+        retain_days: 1
+        keep_minimum_runs: 3
+
+#    - name: Telegram notification
+#      run: |
+#        MSG="
+#        编译时间：${{ env.DATE }}
+#        OpenWrt 更新信息：${{ env.useVersionInfo }}
+#        ${{ env.PRODUCT_NAME }} 编译完成
+#        "
+#        curl "https://api.telegram.org/bot${{ secrets.TELEGRAM_TOKEN }}/sendMessage" -d "chat_id=${{ secrets.TELEGRAM_TO }}&text=${MSG}"
+ tmp/.packageinfo || true
+        echo "--- tar Kconfig entry ---"
+        grep -n -A32 -B5 '^\s*menu\?config PACKAGE_tar$\|^\s*config PACKAGE_tar
+        for pkg in curl tar libuci-lua mount-utils luci-lib-taskd taskd; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: iStore dependency ${pkg} was not retained by make defconfig."
+            grep -E "^(CONFIG_PACKAGE_${pkg}=|# CONFIG_PACKAGE_${pkg} is not set)" .config || true
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
+        echo "===== Required LuCI package selections after make defconfig ====="
+        for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: Required package ${pkg} was deselected by make defconfig."
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
+        for pkg in quickstart cups; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: Required backend package ${pkg} was deselected by make defconfig."
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
+        echo "===== Zabbix package selections after make defconfig ====="
+        grep -E '^CONFIG_PACKAGE_zabbix[^=]*=[ym]' .config || true
+        echo "===== Zabbix build options ====="
+        grep '^CONFIG_ZABBIX_' .config || true
+        if grep -Eq '^CONFIG_PACKAGE_zabbix[^=]*=[ym]' .config; then
+          echo "ERROR: A Zabbix package is enabled after make defconfig; stopping before firmware compilation."
+          exit 1
+        fi
+        echo "OK: No Zabbix package is selected."
+        make download -j8
+        find dl -size -1024c -exec ls -l {} \;
+        find dl -size -1024c -exec rm -f {} \;
+        
+    - name: Compile the firmware
+      id: compile
+      run: |
+        cd openwrt
+        echo -e "$(nproc) thread compile"
+        # Never restart the entire build serially after a failure.
+        # If world fails during package/install, retry that final stage serially
+        # with verbose output so the actual package conflict is visible in Actions logs.
+        if ! make -j$(nproc); then
+          echo "===== Diagnostic retry: package/install (serial, verbose) ====="
+          make package/install -j1 V=s || true
+          ccache -s || true
+          exit 1
+        fi
+        echo "===== Verify required package IPKs ====="
+        for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd quickstart cups; do
+          if ! find bin/packages -type f -name "${pkg}_*.ipk" -print -quit | grep -q .; then
+            echo "ERROR: Required package IPK was not generated: ${pkg}"
+            exit 1
+          fi
+          echo "OK: generated ${pkg} IPK."
+        done
+        ccache -s
+        echo "status=success" >> ${GITHUB_OUTPUT}
+        grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
+        [ -s DEVICE_NAME ] && echo "DEVICE_NAME=_$(cat DEVICE_NAME)" >> $GITHUB_ENV
+        echo "FILE_DATE=_$(date +"%Y%m%d%H%M")" >> $GITHUB_ENV
+#        [ -s DEVICE_NAME ] && echo "::set-env name=DEVICE_NAME::_$(cat DEVICE_NAME)"
+#        echo "::set-env name=FILE_DATE::_$(date +"%Y%m%d%H%M")"
+
+    - name: Check space usage
+      if: (!cancelled())
+      run: df -hT
+
+    - name: Clean up server space
+      if: steps.compile.outputs.status == 'success' && !cancelled()
+      run: |
+        cd openwrt/
+        rm -rf $(ls . | grep -v "^bin$" | xargs) 2>/dev/null
+        df -hT ${PWD}
+
+    - name: Upload bin directory
+      uses: actions/upload-artifact@master
+      if: steps.compile.outputs.status == 'success' && env.UPLOAD_BIN_DIR == 'true'
+      with:
+        name: OpenWrt_bin${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        path: openwrt/bin
+
+    - name: Organize files
+      id: organize
+      if: steps.compile.outputs.status == 'success' && !cancelled()
+      run: |
+        cd $GITHUB_WORKSPACE
+        tar -zcvf AllPackages.tar.gz openwrt/bin/packages
+        cp AllPackages.tar.gz openwrt/bin/targets/*/*
+        cd openwrt/bin/targets/*/*
+        rm -rf packages config.buildinfo feeds.buildinfo sha256sums version.buildinfo
+        echo "FIRMWARE=$PWD" >> $GITHUB_ENV
+        echo "status=success" >> ${GITHUB_OUTPUT}
+#        echo "::set-env name=FIRMWARE::$PWD"
+        
+    - name: Upload firmware directory
+      uses: actions/upload-artifact@main
+      if: steps.organize.outputs.status == 'success' && !cancelled()
+      with:
+        name: OpenWrt_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        path: ${{ env.FIRMWARE }}
+
+    - name: Upload firmware to cowtransfer
+      id: cowtransfer
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_COWTRANSFER == 'true' && !cancelled()
+      run: |
+        curl -fsSL git.io/file-transfer | sh
+        ./transfer cow --block 2621440 -s -p 64 --no-progress ${FIRMWARE} 2>&1 | tee cowtransfer.log
+        echo "::warning file=cowtransfer.com::$(cat cowtransfer.log | grep https)"
+        echo "url=$(cat cowtransfer.log | grep https | cut -f3 -d" ")" >> $GITHUB_OUTPUT
+
+    - name: Upload firmware to WeTransfer
+      id: wetransfer
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_WETRANSFER == 'true' && !cancelled()
+      run: |
+        curl -fsSL git.io/file-transfer | sh
+        ./transfer wet -s -p 16 --no-progress ${FIRMWARE} 2>&1 | tee wetransfer.log
+        echo "::warning file=wetransfer.com::$(cat wetransfer.log | grep https)"
+        echo "url=$(cat wetransfer.log | grep https | cut -f3 -d" ")" >> $GITHUB_OUTPUT
+
+    - name: Generate release tag
+      id: tag
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
+      run: |
+        echo "release_tag=$(date +"%Y.%m.%d-%H%M-immortalwrt-6.12-cmcc_rax3000m")" >> $GITHUB_OUTPUT
+        touch release.txt
+        echo "cmcc_rax3000m-6.12固件" >> release.txt
+        echo "后台：192.168.10.1" >> release.txt
+        echo "账号：root" >> release.txt
+        echo "密码：无" >> release.txt
+        echo "默认主题：Argon" >> release.txt
+        echo "集成插件：QuickStart OpenClash AdGuardHome CUPSD ttyd TimeControl iStore Samba4 UPnP Argon DDNS-Go WireGuard" >> release.txt
+        echo "编译源码：[点此处查看](https://github.com/chasey-dev/immortalwrt-mt798x-rebase)" >> release.txt
+        echo "status=success" >> $GITHUB_OUTPUT
+
+    - name: Upload firmware to release
+      uses: softprops/action-gh-release@master
+      if: steps.tag.outputs.status == 'success' && !cancelled()
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: ${{ steps.tag.outputs.release_tag }}
+        body_path: release.txt
+        files: ${{ env.FIRMWARE }}/*
+
+    - name: Delete workflow runs
+      uses: Mattraks/delete-workflow-runs@main
+      with:
+        retain_days: 1
+        keep_minimum_runs: 3
+
+#    - name: Telegram notification
+#      run: |
+#        MSG="
+#        编译时间：${{ env.DATE }}
+#        OpenWrt 更新信息：${{ env.useVersionInfo }}
+#        ${{ env.PRODUCT_NAME }} 编译完成
+#        "
+#        curl "https://api.telegram.org/bot${{ secrets.TELEGRAM_TOKEN }}/sendMessage" -d "chat_id=${{ secrets.TELEGRAM_TO }}&text=${MSG}"
+ tmp/.config-package.in || true
+        echo "--- tar package config symbols in generated Kconfig ---"
+        grep -n -A12 -B4 'PACKAGE_TAR_POSIX_ACL\|PACKAGE_TAR_XZ\|PACKAGE_TAR_ZSTD' tmp/.config-package.in | tail -100 || true
+        echo "--- tar selection in final .config ---"
+        grep -n '^CONFIG_PACKAGE_tar=\|^# CONFIG_PACKAGE_tar is not set
+        for pkg in curl tar libuci-lua mount-utils luci-lib-taskd taskd; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: iStore dependency ${pkg} was not retained by make defconfig."
+            grep -E "^(CONFIG_PACKAGE_${pkg}=|# CONFIG_PACKAGE_${pkg} is not set)" .config || true
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
+        echo "===== Required LuCI package selections after make defconfig ====="
+        for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: Required package ${pkg} was deselected by make defconfig."
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
+        for pkg in quickstart cups; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: Required backend package ${pkg} was deselected by make defconfig."
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
+        echo "===== Zabbix package selections after make defconfig ====="
+        grep -E '^CONFIG_PACKAGE_zabbix[^=]*=[ym]' .config || true
+        echo "===== Zabbix build options ====="
+        grep '^CONFIG_ZABBIX_' .config || true
+        if grep -Eq '^CONFIG_PACKAGE_zabbix[^=]*=[ym]' .config; then
+          echo "ERROR: A Zabbix package is enabled after make defconfig; stopping before firmware compilation."
+          exit 1
+        fi
+        echo "OK: No Zabbix package is selected."
+        make download -j8
+        find dl -size -1024c -exec ls -l {} \;
+        find dl -size -1024c -exec rm -f {} \;
+        
+    - name: Compile the firmware
+      id: compile
+      run: |
+        cd openwrt
+        echo -e "$(nproc) thread compile"
+        # Never restart the entire build serially after a failure.
+        # If world fails during package/install, retry that final stage serially
+        # with verbose output so the actual package conflict is visible in Actions logs.
+        if ! make -j$(nproc); then
+          echo "===== Diagnostic retry: package/install (serial, verbose) ====="
+          make package/install -j1 V=s || true
+          ccache -s || true
+          exit 1
+        fi
+        echo "===== Verify required package IPKs ====="
+        for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd quickstart cups; do
+          if ! find bin/packages -type f -name "${pkg}_*.ipk" -print -quit | grep -q .; then
+            echo "ERROR: Required package IPK was not generated: ${pkg}"
+            exit 1
+          fi
+          echo "OK: generated ${pkg} IPK."
+        done
+        ccache -s
+        echo "status=success" >> ${GITHUB_OUTPUT}
+        grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
+        [ -s DEVICE_NAME ] && echo "DEVICE_NAME=_$(cat DEVICE_NAME)" >> $GITHUB_ENV
+        echo "FILE_DATE=_$(date +"%Y%m%d%H%M")" >> $GITHUB_ENV
+#        [ -s DEVICE_NAME ] && echo "::set-env name=DEVICE_NAME::_$(cat DEVICE_NAME)"
+#        echo "::set-env name=FILE_DATE::_$(date +"%Y%m%d%H%M")"
+
+    - name: Check space usage
+      if: (!cancelled())
+      run: df -hT
+
+    - name: Clean up server space
+      if: steps.compile.outputs.status == 'success' && !cancelled()
+      run: |
+        cd openwrt/
+        rm -rf $(ls . | grep -v "^bin$" | xargs) 2>/dev/null
+        df -hT ${PWD}
+
+    - name: Upload bin directory
+      uses: actions/upload-artifact@master
+      if: steps.compile.outputs.status == 'success' && env.UPLOAD_BIN_DIR == 'true'
+      with:
+        name: OpenWrt_bin${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        path: openwrt/bin
+
+    - name: Organize files
+      id: organize
+      if: steps.compile.outputs.status == 'success' && !cancelled()
+      run: |
+        cd $GITHUB_WORKSPACE
+        tar -zcvf AllPackages.tar.gz openwrt/bin/packages
+        cp AllPackages.tar.gz openwrt/bin/targets/*/*
+        cd openwrt/bin/targets/*/*
+        rm -rf packages config.buildinfo feeds.buildinfo sha256sums version.buildinfo
+        echo "FIRMWARE=$PWD" >> $GITHUB_ENV
+        echo "status=success" >> ${GITHUB_OUTPUT}
+#        echo "::set-env name=FIRMWARE::$PWD"
+        
+    - name: Upload firmware directory
+      uses: actions/upload-artifact@main
+      if: steps.organize.outputs.status == 'success' && !cancelled()
+      with:
+        name: OpenWrt_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}
+        path: ${{ env.FIRMWARE }}
+
+    - name: Upload firmware to cowtransfer
+      id: cowtransfer
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_COWTRANSFER == 'true' && !cancelled()
+      run: |
+        curl -fsSL git.io/file-transfer | sh
+        ./transfer cow --block 2621440 -s -p 64 --no-progress ${FIRMWARE} 2>&1 | tee cowtransfer.log
+        echo "::warning file=cowtransfer.com::$(cat cowtransfer.log | grep https)"
+        echo "url=$(cat cowtransfer.log | grep https | cut -f3 -d" ")" >> $GITHUB_OUTPUT
+
+    - name: Upload firmware to WeTransfer
+      id: wetransfer
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_WETRANSFER == 'true' && !cancelled()
+      run: |
+        curl -fsSL git.io/file-transfer | sh
+        ./transfer wet -s -p 16 --no-progress ${FIRMWARE} 2>&1 | tee wetransfer.log
+        echo "::warning file=wetransfer.com::$(cat wetransfer.log | grep https)"
+        echo "url=$(cat wetransfer.log | grep https | cut -f3 -d" ")" >> $GITHUB_OUTPUT
+
+    - name: Generate release tag
+      id: tag
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
+      run: |
+        echo "release_tag=$(date +"%Y.%m.%d-%H%M-immortalwrt-6.12-cmcc_rax3000m")" >> $GITHUB_OUTPUT
+        touch release.txt
+        echo "cmcc_rax3000m-6.12固件" >> release.txt
+        echo "后台：192.168.10.1" >> release.txt
+        echo "账号：root" >> release.txt
+        echo "密码：无" >> release.txt
+        echo "默认主题：Argon" >> release.txt
+        echo "集成插件：QuickStart OpenClash AdGuardHome CUPSD ttyd TimeControl iStore Samba4 UPnP Argon DDNS-Go WireGuard" >> release.txt
+        echo "编译源码：[点此处查看](https://github.com/chasey-dev/immortalwrt-mt798x-rebase)" >> release.txt
+        echo "status=success" >> $GITHUB_OUTPUT
+
+    - name: Upload firmware to release
+      uses: softprops/action-gh-release@master
+      if: steps.tag.outputs.status == 'success' && !cancelled()
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: ${{ steps.tag.outputs.release_tag }}
+        body_path: release.txt
+        files: ${{ env.FIRMWARE }}/*
+
+    - name: Delete workflow runs
+      uses: Mattraks/delete-workflow-runs@main
+      with:
+        retain_days: 1
+        keep_minimum_runs: 3
+
+#    - name: Telegram notification
+#      run: |
+#        MSG="
+#        编译时间：${{ env.DATE }}
+#        OpenWrt 更新信息：${{ env.useVersionInfo }}
+#        ${{ env.PRODUCT_NAME }} 编译完成
+#        "
+#        curl "https://api.telegram.org/bot${{ secrets.TELEGRAM_TOKEN }}/sendMessage" -d "chat_id=${{ secrets.TELEGRAM_TO }}&text=${MSG}"
+ .config || true
         echo "===== iStore dependency selections after make defconfig ====="
         for pkg in curl tar libuci-lua mount-utils luci-lib-taskd taskd; do
           if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
