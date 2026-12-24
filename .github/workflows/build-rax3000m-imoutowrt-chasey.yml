@@ -291,6 +291,21 @@ jobs:
           fi
           echo "OK: generated ${pkg} artifact: $artifact"
         done
+        echo "===== Verify final firmware package manifest ====="
+        manifest=$(find bin/targets -type f \\( -name '*.manifest' -o -name '*-manifest' \\) -print -quit)
+        if [ -z "$manifest" ]; then
+          echo "ERROR: Firmware package manifest was not generated; refusing to publish an unchecked image."
+          exit 1
+        fi
+        echo "Checking manifest: $manifest"
+        for pkg in "${REMOVE_PACKAGES[@]}"; do
+          if grep -Eq "^${pkg}([[:space:]]|$)" "$manifest"; then
+            echo "ERROR: Unwanted package ${pkg} is present in final firmware manifest."
+            grep -E "^${pkg}([[:space:]]|$)" "$manifest" || true
+            exit 1
+          fi
+        done
+        echo "OK: No excluded package appears in the firmware manifest."
         ccache -s
         echo "status=success" >> ${GITHUB_OUTPUT}
         grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
