@@ -193,6 +193,15 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+        echo "===== iStore dependency selections after make defconfig ====="
+        for pkg in curl tar libuci-lua mount-utils luci-lib-taskd taskd; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
+            echo "ERROR: iStore dependency ${pkg} was not retained by make defconfig."
+            grep -E "^(CONFIG_PACKAGE_${pkg}=|# CONFIG_PACKAGE_${pkg} is not set)" .config || true
+            exit 1
+          fi
+          echo "OK: ${pkg} remains enabled."
+        done
         echo "===== Required LuCI package selections after make defconfig ====="
         for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd; do
           if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
