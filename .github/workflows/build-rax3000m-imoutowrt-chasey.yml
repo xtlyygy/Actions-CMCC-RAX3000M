@@ -261,7 +261,7 @@ jobs:
         fi
         echo "===== Verify required package artifacts (IPK/APK) ====="
         for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd quickstart cups; do
-          artifact=$(find bin/packages -type f \\( -name "${pkg}_*.ipk" -o -name "${pkg}-*.apk" \\) -print -quit)
+          artifact=$(find bin/packages -type f \( -name "${pkg}_*.ipk" -o -name "${pkg}-*.apk" \) -print -quit)
           if [ -z "$artifact" ]; then
             echo "ERROR: Required package artifact was not generated: ${pkg} (checked IPK and APK formats)"
             exit 1
