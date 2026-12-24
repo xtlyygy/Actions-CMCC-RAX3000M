@@ -61,9 +61,12 @@ fi
 [ -f package/feeds/istore/taskd/Makefile ] || { echo "ERROR: iStore dependency taskd missing"; exit 1; }
 
 # GNU tar is provided by the packages feed (not by the base BusyBox package).
-# Install it explicitly so its Kconfig symbol exists before selecting it.
+# Its optional XZ feature requires xz-utils; keep the lean tar build without that
+# optional feature so Kconfig does not discard GNU tar when xz-utils is absent.
 ./scripts/feeds install -d y -p packages tar
 [ -f package/feeds/packages/tar/Makefile ] || { echo "ERROR: GNU tar package missing from the packages feed"; exit 1; }
+sed -i '/^CONFIG_PACKAGE_TAR_XZ=/d; /^# CONFIG_PACKAGE_TAR_XZ is not set$/d' .config
+echo '# CONFIG_PACKAGE_TAR_XZ is not set' >> .config
 
 for pkg in curl tar libuci-lua mount-utils luci-lib-taskd taskd; do
     sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
