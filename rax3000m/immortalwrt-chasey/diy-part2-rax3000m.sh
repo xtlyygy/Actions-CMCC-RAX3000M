@@ -12,6 +12,29 @@
 
 set -euo pipefail
 
+# Explicitly exclude packages the device owner does not want in this firmware.
+# Keep this list in sync with the post-defconfig guard in the workflow.
+REMOVE_PACKAGES=(
+    docker docker-cli dockerd docker-compose dockermanager luci-app-dockermanager
+    baidudrive luci-app-baidudrive
+    ddnsto luci-app-ddnsto
+    floatip luci-app-floatip
+    linkease linkease-app-entry linkease-common-bin linkease-runtime-transition
+    linkeasefull linkeasefull-web luci-app-linkease luci-app-linkeasefull
+    luci-app-linkeasefull-embed luci-lib-linkeaseauth luci-lib-linkeasefile
+    istoreenhance luci-app-istoreenhance
+    librespeed-cli librespeed-cli-rust librespeed-common luci-app-librespeed
+    luci-app-nikki luci-app-smartdns luci-app-pbr luci-app-homeproxy
+    luci-app-vnstat2 luci-app-banip luci-app-watchcat luci-app-openappfilter
+    luci-app-lucky openvpn luci-app-openvpn luci-app-nlbwmon
+)
+for pkg in "${REMOVE_PACKAGES[@]}"; do
+    sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
+    echo "# CONFIG_PACKAGE_${pkg} is not set" >> .config
+done
+echo "===== Explicitly disabled unwanted packages ====="
+printf '%s\\n' "${REMOVE_PACKAGES[@]}"
+
 # Modify default LAN IP.
 sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 
