@@ -292,7 +292,7 @@ jobs:
           echo "OK: generated ${pkg} artifact: $artifact"
         done
         echo "===== Verify final firmware package manifest ====="
-        manifest=$(find bin/targets -type f \\( -name '*.manifest' -o -name '*-manifest' \\) -print -quit)
+        manifest=$(find bin/targets -type f \( -name '*.manifest' -o -name '*-manifest' \) -print -quit)
         if [ -z "$manifest" ]; then
           echo "ERROR: Firmware package manifest was not generated; refusing to publish an unchecked image."
           exit 1
