@@ -124,6 +124,15 @@ grep -q '^CONFIG_PACKAGE_luci-app-timecontrol=y$' .config || { echo "ERROR: luci
 sed -i '/^CONFIG_PACKAGE_luci-app-cupsd=/d' .config
 echo 'CONFIG_PACKAGE_luci-app-cupsd=y' >> .config
 
+# The LuCI controller hides its menu when /etc/config/cupsd is absent.
+# Ship a minimal UCI config so the CUPS page is visible after first boot.
+mkdir -p files/etc/config
+cat > files/etc/config/cupsd <<'EOF'
+config cupsd 'cupsd'
+    option enabled '1'
+    option port '631'
+EOF
+
 # Keep UniShare and its backend, as explicitly requested.
 ./scripts/feeds install -d y -p nas unishare
 ./scripts/feeds install -d y -p nas_luci luci-app-unishare
