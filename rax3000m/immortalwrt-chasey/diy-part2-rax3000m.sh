@@ -28,7 +28,6 @@ REMOVE_PACKAGES=(
     nikki luci-app-nikki smartdns luci-app-smartdns pbr luci-app-pbr homeproxy luci-app-homeproxy
     vnstat2 luci-app-vnstat2 banip luci-app-banip watchcat luci-app-watchcat openappfilter luci-app-openappfilter
     lucky luci-app-lucky openvpn openvpn-openssl openvpn-mbedtls luci-app-openvpn nlbwmon luci-app-nlbwmon
-    quickstart luci-app-quickstart
 )
 for pkg in "${REMOVE_PACKAGES[@]}"; do
     sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
@@ -103,6 +102,23 @@ for pkg in luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-compat; do
     fi
     [ -f "$pkg_dir/Makefile" ] || {
         echo "ERROR: Required iStore package/dependency is missing: $pkg"; exit 1;
+    }
+    sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
+    echo "CONFIG_PACKAGE_${pkg}=y" >> .config
+done
+
+# Add the iStoreOS QuickStart dashboard and its backend from the NAS feeds.
+# Dependency selection is recursive; post-defconfig checks stop the build early if any are unavailable.
+./scripts/feeds install -d y -p nas quickstart
+./scripts/feeds install -d y -p nas_luci luci-app-quickstart
+for pkg in quickstart luci-app-quickstart; do
+    if [ "$pkg" = "quickstart" ]; then
+        pkg_dir="package/feeds/nas/quickstart"
+    else
+        pkg_dir="package/feeds/nas_luci/luci-app-quickstart"
+    fi
+    [ -f "$pkg_dir/Makefile" ] || {
+        echo "ERROR: Required QuickStart dashboard package is missing: $pkg"; exit 1;
     }
     sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
     echo "CONFIG_PACKAGE_${pkg}=y" >> .config
