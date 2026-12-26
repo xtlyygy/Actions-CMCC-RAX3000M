@@ -90,40 +90,6 @@ for pkg in luci-app-adguardhome luci-i18n-adguardhome-zh-cn; do
     echo "CONFIG_PACKAGE_${pkg}=y" >> .config
 done
 
-# Integrate the official iStore feed. iStore 0.2.x supports the APK package manager
-# used by ImmortalWrt 25.12; install dependencies recursively and keep the LuCI compatibility layer.
-./scripts/feeds install -d y -p istore luci-app-store
-./scripts/feeds install -d y -p luci luci-compat
-for pkg in luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-compat; do
-    if [ "$pkg" = "luci-compat" ]; then
-        pkg_dir="package/feeds/luci/luci-compat"
-    else
-        pkg_dir="package/feeds/istore/$pkg"
-    fi
-    [ -f "$pkg_dir/Makefile" ] || {
-        echo "ERROR: Required iStore package/dependency is missing: $pkg"; exit 1;
-    }
-    sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
-    echo "CONFIG_PACKAGE_${pkg}=y" >> .config
-done
-
-# Add the iStoreOS QuickStart dashboard and its backend from the NAS feeds.
-# Dependency selection is recursive; post-defconfig checks stop the build early if any are unavailable.
-./scripts/feeds install -d y -p nas quickstart
-./scripts/feeds install -d y -p nas_luci luci-app-quickstart
-for pkg in quickstart luci-app-quickstart; do
-    if [ "$pkg" = "quickstart" ]; then
-        pkg_dir="package/feeds/nas/quickstart"
-    else
-        pkg_dir="package/feeds/nas_luci/luci-app-quickstart"
-    fi
-    [ -f "$pkg_dir/Makefile" ] || {
-        echo "ERROR: Required QuickStart dashboard package is missing: $pkg"; exit 1;
-    }
-    sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
-    echo "CONFIG_PACKAGE_${pkg}=y" >> .config
-done
-
 # GNU tar is provided by the packages feed (not by the base BusyBox package).
 # Its optional XZ feature requires xz-utils; keep the lean tar build without that
 # optional feature so Kconfig does not discard GNU tar when xz-utils is absent.
