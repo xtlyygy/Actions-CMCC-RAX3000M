@@ -232,7 +232,8 @@ jobs:
           linkease linkease-app-entry linkease-common-bin linkease-runtime-transition
           linkeasefull linkeasefull-web luci-app-linkease luci-app-linkeasefull
           luci-app-linkeasefull-embed luci-lib-linkeaseauth luci-lib-linkeasefile
-          istoreenhance luci-app-istoreenhance
+          istoreenhance luci-app-istoreenhance luci-app-istorerouter luci-app-istorex luci-mod-istorenext luci-theme-istorenas
+          luci-app-store luci-lib-taskd taskd quickstart quickstart-netpolicy luci-app-quickstart
           librespeed-cli librespeed-cli-rust librespeed-common luci-app-librespeed
           lxc lxc-attach lxc-auto lxc-autostart lxc-cgroup lxc-checkconfig lxc-common lxc-config lxc-configs lxc-console lxc-copy lxc-create lxc-destroy lxc-device lxc-execute lxc-freeze lxc-hooks lxc-info lxc-init lxc-ls lxc-monitor lxc-monitord lxc-snapshot lxc-start lxc-stop lxc-templates lxc-top lxc-unfreeze lxc-unprivileged lxc-unshare lxc-user-nic lxc-usernsexec lxc-wait liblxc luci-app-lxc luci-i18n-lxc-zh-cn rpcd-mod-lxc
           nikki luci-app-nikki smartdns luci-app-smartdns pbr luci-app-pbr homeproxy luci-app-homeproxy
@@ -299,7 +300,8 @@ jobs:
           linkease linkease-app-entry linkease-common-bin linkease-runtime-transition
           linkeasefull linkeasefull-web luci-app-linkease luci-app-linkeasefull
           luci-app-linkeasefull-embed luci-lib-linkeaseauth luci-lib-linkeasefile
-          istoreenhance luci-app-istoreenhance
+          istoreenhance luci-app-istoreenhance luci-app-istorerouter luci-app-istorex luci-mod-istorenext luci-theme-istorenas
+          luci-app-store luci-lib-taskd taskd quickstart quickstart-netpolicy luci-app-quickstart
           librespeed-cli librespeed-cli-rust librespeed-common luci-app-librespeed
           lxc lxc-attach lxc-auto lxc-autostart lxc-cgroup lxc-checkconfig lxc-common lxc-config lxc-configs lxc-console lxc-copy lxc-create lxc-destroy lxc-device lxc-execute lxc-freeze lxc-hooks lxc-info lxc-init lxc-ls lxc-monitor lxc-monitord lxc-snapshot lxc-start lxc-stop lxc-templates lxc-top lxc-unfreeze lxc-unprivileged lxc-unshare lxc-user-nic lxc-usernsexec lxc-wait liblxc luci-app-lxc luci-i18n-lxc-zh-cn rpcd-mod-lxc
           nikki luci-app-nikki smartdns luci-app-smartdns pbr luci-app-pbr homeproxy luci-app-homeproxy
