@@ -83,7 +83,7 @@ fi
 # not a feed containing package subdirectories; registering it as its own feed breaks indexing.
 rm -f package/feeds/luci/luci-app-adguardhome
 rm -rf feeds/luci/applications/luci-app-adguardhome
- git clone --depth 1 https://github.com/MinimaxFlora/luci-app-adguardhome.git feeds/luci/applications/luci-app-adguardhome
+git clone --depth 1 https://github.com/MinimaxFlora/luci-app-adguardhome.git feeds/luci/applications/luci-app-adguardhome
 ./scripts/feeds install -f -d y -p luci luci-app-adguardhome
 [ -f package/feeds/luci/luci-app-adguardhome/Makefile ] || { echo "ERROR: MinimaxFlora AdGuard Home LuCI package missing"; exit 1; }
 for pkg in luci-app-adguardhome luci-i18n-adguardhome-zh-cn; do
@@ -96,8 +96,13 @@ done
 ./scripts/feeds install -d y -p istore luci-app-store
 ./scripts/feeds install -d y -p luci luci-compat
 for pkg in luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-compat; do
-    [ -f "package/feeds/istore/${pkg}/Makefile" ] || [ "$pkg" = "luci-compat" ] && [ -f "package/feeds/luci/luci-compat/Makefile" ] || {
-        echo "ERROR: Required iStore package/dependency is missing: ${pkg}"; exit 1;
+    if [ "$pkg" = "luci-compat" ]; then
+        pkg_dir="package/feeds/luci/luci-compat"
+    else
+        pkg_dir="package/feeds/istore/$pkg"
+    fi
+    [ -f "$pkg_dir/Makefile" ] || {
+        echo "ERROR: Required iStore package/dependency is missing: $pkg"; exit 1;
     }
     sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
     echo "CONFIG_PACKAGE_${pkg}=y" >> .config
