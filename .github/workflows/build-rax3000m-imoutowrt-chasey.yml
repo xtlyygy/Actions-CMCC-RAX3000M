@@ -193,6 +193,30 @@ jobs:
       run: |
         cd openwrt
         make defconfig
+
+        # The upstream target's defconfig re-enables LXC even though it is
+        # explicitly disabled in our saved config. Force-disable LXC packages
+        # after defconfig and before package download/build.
+        LXC_PACKAGES=(
+          lxc lxc-attach lxc-auto lxc-autostart lxc-cgroup lxc-checkconfig
+          lxc-common lxc-config lxc-configs lxc-console lxc-copy lxc-create
+          lxc-destroy lxc-device lxc-execute lxc-freeze lxc-hooks lxc-info
+          lxc-init lxc-ls lxc-monitor lxc-monitord lxc-snapshot lxc-start
+          lxc-stop lxc-templates lxc-top lxc-unfreeze lxc-unprivileged
+          lxc-unshare lxc-user-nic lxc-usernsexec lxc-wait liblxc
+          luci-app-lxc luci-i18n-lxc-zh-cn rpcd-mod-lxc
+        )
+        for pkg in "${LXC_PACKAGES[@]}"; do
+          sed -i -E "/^(CONFIG_PACKAGE_${pkg}=(y|m)|# CONFIG_PACKAGE_${pkg} is not set)$/d" .config
+          printf '# CONFIG_PACKAGE_%s is not set\\n' "$pkg" >> .config
+        done
+        echo "===== LXC selections after forced disable ====="
+        if grep -E '^CONFIG_PACKAGE_(lxc|lxc-|liblxc|luci-app-lxc|luci-i18n-lxc-zh-cn|rpcd-mod-lxc)=[ym]' .config; then
+          echo "ERROR: LXC remains enabled after forced disable."
+          exit 1
+        fi
+        echo "OK: LXC and its LuCI/runtime components are disabled."
+
         echo "===== GNU tar feed/Kconfig diagnostics ====="
         echo "--- packages feed revision ---"
         git -C feeds/packages rev-parse HEAD || true
