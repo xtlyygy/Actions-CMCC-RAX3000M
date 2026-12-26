@@ -95,7 +95,7 @@ done
 # used by ImmortalWrt 25.12; install dependencies recursively and keep the LuCI compatibility layer.
 ./scripts/feeds install -d y -p istore luci-app-store
 ./scripts/feeds install -d y -p luci luci-compat
-for pkg in luci-app-store luci-lib-taskd taskd luci-compat; do
+for pkg in luci-app-store luci-lib-taskd luci-lib-xterm taskd luci-compat; do
     [ -f "package/feeds/istore/${pkg}/Makefile" ] || [ "$pkg" = "luci-compat" ] && [ -f "package/feeds/luci/luci-compat/Makefile" ] || {
         echo "ERROR: Required iStore package/dependency is missing: ${pkg}"; exit 1;
     }
