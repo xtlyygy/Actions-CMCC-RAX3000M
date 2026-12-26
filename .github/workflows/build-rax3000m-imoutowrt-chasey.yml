@@ -216,7 +216,7 @@ jobs:
           fi
           echo "OK: ${pkg} remains enabled."
         done
-        for pkg in adguardhome cups unishare luci-lib-taskd taskd; do
+        for pkg in adguardhome cups unishare luci-lib-taskd luci-lib-xterm taskd; do
           if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
             echo "ERROR: Required backend package ${pkg} was deselected by make defconfig."
             exit 1
@@ -276,7 +276,7 @@ jobs:
           exit 1
         fi
         echo "===== Verify required package artifacts (IPK/APK) ====="
-        for pkg in luci-app-adguardhome luci-i18n-adguardhome-zh-cn luci-app-store luci-compat luci-lib-taskd taskd luci-app-timecontrol luci-app-cupsd luci-app-unishare luci-app-openclash luci-app-ttyd adguardhome cups unishare; do
+        for pkg in luci-app-adguardhome luci-i18n-adguardhome-zh-cn luci-app-store luci-compat luci-lib-taskd luci-lib-xterm taskd luci-app-timecontrol luci-app-cupsd luci-app-unishare luci-app-openclash luci-app-ttyd adguardhome cups unishare; do
           artifact=$(find bin/packages -type f \( -name "${pkg}_*.ipk" -o -name "${pkg}-*.apk" \) -print -quit)
           if [ -z "$artifact" ]; then
             echo "ERROR: Required package artifact was not generated: ${pkg} (checked IPK and APK formats)"
