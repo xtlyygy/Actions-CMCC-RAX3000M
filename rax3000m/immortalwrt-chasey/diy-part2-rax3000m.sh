@@ -28,7 +28,7 @@ REMOVE_PACKAGES=(
     nikki luci-app-nikki smartdns luci-app-smartdns pbr luci-app-pbr homeproxy luci-app-homeproxy
     vnstat2 luci-app-vnstat2 banip luci-app-banip watchcat luci-app-watchcat openappfilter luci-app-openappfilter
     lucky luci-app-lucky openvpn openvpn-openssl openvpn-mbedtls luci-app-openvpn nlbwmon luci-app-nlbwmon
-    luci-app-store luci-lib-taskd taskd quickstart luci-app-quickstart
+    quickstart luci-app-quickstart
 )
 for pkg in "${REMOVE_PACKAGES[@]}"; do
     sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
@@ -78,13 +78,27 @@ else
     exit 1
 fi
 
-# Install the owner-selected AdGuard Home LuCI package, replacing the source-tree version.
-# Keep the AdGuard Home service package selected; this block does not alter DNS, ports or routing.
+# Install the owner-selected AdGuard Home LuCI package as a local replacement
+# inside the official LuCI feed. The upstream repository is a single package tree,
+# not a feed containing package subdirectories; registering it as its own feed breaks indexing.
 rm -f package/feeds/luci/luci-app-adguardhome
 rm -rf feeds/luci/applications/luci-app-adguardhome
-./scripts/feeds install -f -d y -p adguardhome luci-app-adguardhome
-[ -f package/feeds/adguardhome/luci-app-adguardhome/Makefile ] || { echo "ERROR: MinimaxFlora AdGuard Home LuCI package missing"; exit 1; }
+ git clone --depth 1 https://github.com/MinimaxFlora/luci-app-adguardhome.git feeds/luci/applications/luci-app-adguardhome
+./scripts/feeds install -f -d y -p luci luci-app-adguardhome
+[ -f package/feeds/luci/luci-app-adguardhome/Makefile ] || { echo "ERROR: MinimaxFlora AdGuard Home LuCI package missing"; exit 1; }
 for pkg in luci-app-adguardhome luci-i18n-adguardhome-zh-cn; do
+    sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
+    echo "CONFIG_PACKAGE_${pkg}=y" >> .config
+done
+
+# Integrate the official iStore feed. iStore 0.2.x supports the APK package manager
+# used by ImmortalWrt 25.12; install dependencies recursively and keep the LuCI compatibility layer.
+./scripts/feeds install -d y -p istore luci-app-store
+./scripts/feeds install -d y -p luci luci-compat
+for pkg in luci-app-store luci-lib-taskd taskd luci-compat; do
+    [ -f "package/feeds/istore/${pkg}/Makefile" ] || [ "$pkg" = "luci-compat" ] && [ -f "package/feeds/luci/luci-compat/Makefile" ] || {
+        echo "ERROR: Required iStore package/dependency is missing: ${pkg}"; exit 1;
+    }
     sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
     echo "CONFIG_PACKAGE_${pkg}=y" >> .config
 done
