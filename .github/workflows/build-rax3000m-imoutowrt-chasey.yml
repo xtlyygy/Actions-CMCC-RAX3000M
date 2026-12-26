@@ -208,24 +208,15 @@ jobs:
         grep -n -A16 -B4 'PACKAGE_TAR_POSIX_ACL' tmp/.config-package.in || true
         echo "--- final tar selection ---"
         grep -n 'CONFIG_PACKAGE_tar' .config || true
-        echo "===== iStore dependency selections after make defconfig ====="
-        for pkg in curl tar libuci-lua mount-utils luci-lib-taskd taskd; do
-          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
-            echo "ERROR: iStore dependency ${pkg} was not retained by make defconfig."
-            grep -E "^(CONFIG_PACKAGE_${pkg}=|# CONFIG_PACKAGE_${pkg} is not set)" .config || true
-            exit 1
-          fi
-          echo "OK: ${pkg} remains enabled."
-        done
         echo "===== Required LuCI package selections after make defconfig ====="
-        for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd luci-app-unishare; do
+        for pkg in luci-app-adguardhome luci-i18n-adguardhome-zh-cn luci-app-timecontrol luci-app-cupsd luci-app-unishare luci-app-openclash luci-app-ttyd; do
           if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
             echo "ERROR: Required package ${pkg} was deselected by make defconfig."
             exit 1
           fi
           echo "OK: ${pkg} remains enabled."
         done
-        for pkg in quickstart cups unishare; do
+        for pkg in adguardhome cups unishare; do
           if ! grep -q "^CONFIG_PACKAGE_${pkg}=y$" .config; then
             echo "ERROR: Required backend package ${pkg} was deselected by make defconfig."
             exit 1
@@ -284,7 +275,7 @@ jobs:
           exit 1
         fi
         echo "===== Verify required package artifacts (IPK/APK) ====="
-        for pkg in luci-app-store luci-app-timecontrol luci-app-quickstart luci-app-cupsd luci-app-unishare quickstart cups unishare; do
+        for pkg in luci-app-adguardhome luci-i18n-adguardhome-zh-cn luci-app-timecontrol luci-app-cupsd luci-app-unishare luci-app-openclash luci-app-ttyd adguardhome cups unishare; do
           artifact=$(find bin/packages -type f \( -name "${pkg}_*.ipk" -o -name "${pkg}-*.apk" \) -print -quit)
           if [ -z "$artifact" ]; then
             echo "ERROR: Required package artifact was not generated: ${pkg} (checked IPK and APK formats)"
@@ -397,7 +388,7 @@ jobs:
         echo "账号：root" >> release.txt
         echo "密码：无" >> release.txt
         echo "默认主题：Argon" >> release.txt
-        echo "集成插件：QuickStart OpenClash AdGuardHome CUPSD ttyd TimeControl iStore Samba4 UPnP Argon DDNS-Go WireGuard" >> release.txt
+        echo "集成插件：OpenClash AdGuardHome（MinimaxFlora，简体中文）CUPSD（简体中文）ttyd TimeControl Samba4 UPnP Argon DDNS-Go WireGuard UniShare" >> release.txt
         echo "编译源码：[点此处查看](https://github.com/chasey-dev/immortalwrt-mt798x-rebase)" >> release.txt
         echo "status=success" >> $GITHUB_OUTPUT
 
