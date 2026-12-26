@@ -238,6 +238,7 @@ jobs:
           nikki luci-app-nikki smartdns luci-app-smartdns pbr luci-app-pbr homeproxy luci-app-homeproxy
           vnstat2 luci-app-vnstat2 banip luci-app-banip watchcat luci-app-watchcat openappfilter luci-app-openappfilter
           lucky luci-app-lucky openvpn openvpn-openssl openvpn-mbedtls luci-app-openvpn nlbwmon luci-app-nlbwmon
+          luci-app-store luci-lib-taskd taskd quickstart luci-app-quickstart
         )
         for pkg in "${REMOVE_PACKAGES[@]}"; do
           if grep -qE "^(CONFIG_PACKAGE_${pkg}=(y|m))$" .config; then
@@ -304,6 +305,7 @@ jobs:
           nikki luci-app-nikki smartdns luci-app-smartdns pbr luci-app-pbr homeproxy luci-app-homeproxy
           vnstat2 luci-app-vnstat2 banip luci-app-banip watchcat luci-app-watchcat openappfilter luci-app-openappfilter
           lucky luci-app-lucky openvpn openvpn-openssl openvpn-mbedtls luci-app-openvpn nlbwmon luci-app-nlbwmon
+          luci-app-store luci-lib-taskd taskd quickstart luci-app-quickstart
         )
         for pkg in "${REMOVE_PACKAGES[@]}"; do
           if grep -Eq "^${pkg}([[:space:]]|$)" "$manifest"; then
