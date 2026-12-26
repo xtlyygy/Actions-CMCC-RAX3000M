@@ -28,6 +28,7 @@ REMOVE_PACKAGES=(
     nikki luci-app-nikki smartdns luci-app-smartdns pbr luci-app-pbr homeproxy luci-app-homeproxy
     vnstat2 luci-app-vnstat2 banip luci-app-banip watchcat luci-app-watchcat openappfilter luci-app-openappfilter
     lucky luci-app-lucky openvpn openvpn-openssl openvpn-mbedtls luci-app-openvpn nlbwmon luci-app-nlbwmon
+    luci-app-store luci-lib-taskd taskd quickstart luci-app-quickstart
 )
 for pkg in "${REMOVE_PACKAGES[@]}"; do
     sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
@@ -77,12 +78,16 @@ else
     exit 1
 fi
 
-# Install iStore software center and its declared runtime dependencies.
-# iStore is required by the official QuickStart LuCI frontend.
-./scripts/feeds install -d y -p istore luci-app-store luci-lib-taskd taskd
-[ -f package/feeds/istore/luci-app-store/Makefile ] || { echo "ERROR: iStore software center package missing"; exit 1; }
-[ -f package/feeds/istore/luci-lib-taskd/Makefile ] || { echo "ERROR: iStore dependency luci-lib-taskd missing"; exit 1; }
-[ -f package/feeds/istore/taskd/Makefile ] || { echo "ERROR: iStore dependency taskd missing"; exit 1; }
+# Install the owner-selected AdGuard Home LuCI package, replacing the source-tree version.
+# Keep the AdGuard Home service package selected; this block does not alter DNS, ports or routing.
+rm -f package/feeds/luci/luci-app-adguardhome
+rm -rf feeds/luci/applications/luci-app-adguardhome
+./scripts/feeds install -f -d y -p adguardhome luci-app-adguardhome
+[ -f package/feeds/adguardhome/luci-app-adguardhome/Makefile ] || { echo "ERROR: MinimaxFlora AdGuard Home LuCI package missing"; exit 1; }
+for pkg in luci-app-adguardhome luci-i18n-adguardhome-zh-cn; do
+    sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
+    echo "CONFIG_PACKAGE_${pkg}=y" >> .config
+done
 
 # GNU tar is provided by the packages feed (not by the base BusyBox package).
 # Its optional XZ feature requires xz-utils; keep the lean tar build without that
@@ -100,17 +105,6 @@ sed -i '/^CONFIG_PACKAGE_luci-app-store=/d' .config
 echo 'CONFIG_PACKAGE_luci-app-store=y' >> .config
 grep -q '^CONFIG_PACKAGE_luci-app-store=y$' .config || { echo "ERROR: luci-app-store is not enabled in .config"; exit 1; }
 
-# Install the paired official QuickStart backend and LuCI frontend.
-./scripts/feeds install -d y -p nas quickstart
-./scripts/feeds install -d y -p nas_luci luci-app-quickstart
-[ -f package/feeds/nas/quickstart/Makefile ] || { echo "ERROR: QuickStart backend package missing"; exit 1; }
-[ -f package/feeds/nas_luci/luci-app-quickstart/Makefile ] || { echo "ERROR: QuickStart LuCI package missing"; exit 1; }
-sed -i '/^CONFIG_PACKAGE_quickstart=/d; /^CONFIG_PACKAGE_luci-app-quickstart=/d' .config
-echo 'CONFIG_PACKAGE_quickstart=y' >> .config
-echo 'CONFIG_PACKAGE_luci-app-quickstart=y' >> .config
-grep -q '^CONFIG_PACKAGE_quickstart=y$' .config || { echo "ERROR: quickstart is not enabled in .config"; exit 1; }
-grep -q '^CONFIG_PACKAGE_luci-app-quickstart=y$' .config || { echo "ERROR: luci-app-quickstart is not enabled in .config"; exit 1; }
-
 # Install and verify JavaScript Time Control.
 ./scripts/feeds install -d y -p timecontrol luci-app-timecontrol
 [ -f package/feeds/timecontrol/luci-app-timecontrol/Makefile ] || { echo "ERROR: luci-app-timecontrol was not installed from the timecontrol feed"; exit 1; }
@@ -123,6 +117,26 @@ grep -q '^CONFIG_PACKAGE_luci-app-timecontrol=y$' .config || { echo "ERROR: luci
 [ -f package/feeds/cupsd/luci-app-cupsd/Makefile ] || { echo "ERROR: luci-app-cupsd was not installed from the cupsd feed"; exit 1; }
 sed -i '/^CONFIG_PACKAGE_luci-app-cupsd=/d' .config
 echo 'CONFIG_PACKAGE_luci-app-cupsd=y' >> .config
+
+# Include the Simplified Chinese CUPS web templates and select zh_CN.
+# Templates are UI assets only; no listener, DNS, firewall or network setting is changed.
+CUPS_SRC="/tmp/cups-zh-cn-src"
+rm -rf "$CUPS_SRC"
+git clone --depth 1 --filter=blob:none --sparse https://github.com/OpenPrinting/cups.git "$CUPS_SRC"
+git -C "$CUPS_SRC" sparse-checkout set templates/zh_CN
+mkdir -p files/usr/share/cups/templates
+cp -a "$CUPS_SRC/templates/zh_CN" files/usr/share/cups/templates/
+rm -rf "$CUPS_SRC"
+mkdir -p files/etc/uci-defaults
+cat > files/etc/uci-defaults/99-cups-zh-cn <<'EOF'
+#!/bin/sh
+CONF=/etc/cups/cupsd.conf
+if [ -f "$CONF" ] && ! grep -q '^[[:space:]]*DefaultLanguage[[:space:]]' "$CONF"; then
+    echo 'DefaultLanguage zh_CN' >> "$CONF"
+fi
+exit 0
+EOF
+chmod 755 files/etc/uci-defaults/99-cups-zh-cn
 
 # The LuCI controller hides its menu when /etc/config/cupsd is absent.
 # Ship a minimal UCI config so the CUPS page is visible after first boot.
