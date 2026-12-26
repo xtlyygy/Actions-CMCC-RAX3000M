@@ -208,7 +208,7 @@ jobs:
         )
         for pkg in "${LXC_PACKAGES[@]}"; do
           sed -i -E "/^(CONFIG_PACKAGE_${pkg}=(y|m)|# CONFIG_PACKAGE_${pkg} is not set)$/d" .config
-          printf '# CONFIG_PACKAGE_%s is not set\\n' "$pkg" >> .config
+          printf '# CONFIG_PACKAGE_%s is not set\n' "$pkg" >> .config
         done
         echo "===== LXC selections after forced disable ====="
         if grep -E '^CONFIG_PACKAGE_(lxc|lxc-|liblxc|luci-app-lxc|luci-i18n-lxc-zh-cn|rpcd-mod-lxc)=[ym]' .config; then
