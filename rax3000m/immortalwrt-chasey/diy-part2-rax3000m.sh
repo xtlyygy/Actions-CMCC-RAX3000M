@@ -97,13 +97,10 @@ done
 sed -i '/^CONFIG_PACKAGE_TAR_XZ=/d; /^# CONFIG_PACKAGE_TAR_XZ is not set$/d' .config
 echo '# CONFIG_PACKAGE_TAR_XZ is not set' >> .config
 
-for pkg in curl tar libuci-lua mount-utils luci-lib-taskd taskd; do
+for pkg in curl tar libuci-lua mount-utils; do
     sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set$/d" .config
     echo "CONFIG_PACKAGE_${pkg}=y" >> .config
 done
-sed -i '/^CONFIG_PACKAGE_luci-app-store=/d' .config
-echo 'CONFIG_PACKAGE_luci-app-store=y' >> .config
-grep -q '^CONFIG_PACKAGE_luci-app-store=y$' .config || { echo "ERROR: luci-app-store is not enabled in .config"; exit 1; }
 
 # Install and verify JavaScript Time Control.
 ./scripts/feeds install -d y -p timecontrol luci-app-timecontrol
